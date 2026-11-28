@@ -75,3 +75,12 @@ assets do jogo ou das bibliotecas e SDKs externos. Consulte os avisos de cada
 componente e confirme a procedência/licença dos recursos antes de distribuir
 qualquer build. A presença local de arquivos em `Data`, `extern` ou `bin` não é
 uma autorização de redistribuição.
+
+## Upstream project
+
+- Original base: Motor Rock
+- Source: https://github.com/q4a/rrr3d
+- Base commit: 13785ecf3651736acf765e64d0ed7c81c5044348
+- Modified project: RIFFSHOT RACING V2
+- License: GNU GPL v3 for covered source code.
+- Third-party assets and dependencies retain their respective licenses.
