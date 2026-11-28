@@ -1,0 +1,306 @@
+--- a/src/d3d9fe/d9mt_backend.h
++++ b/src/d3d9fe/d9mt_backend.h
+@@ -14,6 +14,7 @@
+ 
+ #pragma once
+ 
++#include <chrono>
+ #include <cstdarg>
+ #include <cstdint>
+ #include <cstdio>
+@@ -21,7 +22,7 @@
+ #include <mutex>
+ 
+ #include "../winemetal.h"
+-#include "../d9mtmetal/d9mtmetal.h"
++#include "d9mtmetal.h"
+ 
+ // Vendored Vulkan type definitions, configured exactly like the rest of the
+ // front-end build (vulkan_loader.h self-defines VK_USE_PLATFORM_WIN32_KHR).
+@@ -37,16 +38,34 @@
+ 
+   inline void logf(const char* fmt, ...) {
+ #ifndef D9MT_NO_LOG
+-    static std::mutex s_mutex;
+-    static FILE*      s_file = nullptr;
++    // Immortal, never destroyed.
++    //
++    // The async PSO workers outlive static destruction: PsoWorkers is a
++    // namespace-scope static in d9mt_context.cpp, so it is constructed before
++    // this function-local mutex and therefore destroyed after it. Its
++    // destructor joins the worker threads, and a worker that logs while that
++    // join is in progress locks a mutex whose storage is already gone --
++    // EINVAL out of pthread_mutex_lock, which libc++ turns into a
++    // std::system_error, which nothing catches. Every run ended in SIGABRT.
++    //
++    // Leaking it is the fix that matches the lifetime: logging must remain
++    // usable for as long as any thread can still call it, and that is past
++    // the end of static destruction.
++    static std::mutex* s_mutex = new std::mutex();
++    static FILE*       s_file  = nullptr;
+ 
+-    std::lock_guard<std::mutex> lock(s_mutex);
++    std::lock_guard<std::mutex> lock(*s_mutex);
+ 
+     if (!s_file) {
+       s_file = std::fopen("d3d9fe.log", "w");
+       if (!s_file)
+         return;
+     }
++
++    // ms since first log call, so phase durations can be attributed offline.
++    static const auto s_t0 = std::chrono::steady_clock::now();
++    std::fprintf(s_file, "[%8lld] ", (long long) std::chrono::duration_cast<
++      std::chrono::milliseconds>(std::chrono::steady_clock::now() - s_t0).count());
+ 
+     va_list ap;
+     va_start(ap, fmt);
+--- a/src/d3d9fe/d9mt_context.cpp
++++ b/src/d3d9fe/d9mt_context.cpp
+@@ -1024,9 +1024,13 @@
+         m_cond.notify_one();
+       }
+ 
+-      ~PsoWorkers() {
++      // Drop anything not yet started, stop the pool, and wait for the compile
++      // in flight (if any) to finish. Idempotent, and leaves the pool ready to
++      // be started again by the next enqueue().
++      void shutdown() {
+         {
+           std::unique_lock<dxvk::mutex> lk(m_mutex);
++          m_queue.clear();
+           m_stop = true;
+         }
+         m_cond.notify_all();
+@@ -1034,8 +1038,16 @@
+           if (t.joinable())
+             t.join();
+         }
++        std::unique_lock<dxvk::mutex> lk(m_mutex);
++        m_threads.clear();
++        m_started = false;
++        m_stop    = false;
+       }
+ 
++      ~PsoWorkers() {
++        shutdown();
++      }
++
+     private:
+ 
+       struct Job {
+@@ -1102,6 +1114,29 @@
+ 
+   }
+ 
++
++  // PUBLIC hook (external linkage): stop the compile workers while the process
++  // is still fully alive. Called from ~DxvkDevice.
++  //
++  // Relying on ~PsoWorkers to join at static-destruction time is too late. A
++  // worker that is still compiling then touches statics belonging to other
++  // translation units, and their destruction order relative to this one is
++  // arbitrary. Two of them were already being used after free:
++  //
++  //   - d9mt_backend.h's logf mutex, which threw EINVAL on lock and aborted
++  //     the process (fixed there by making it immortal);
++  //   - spirv-cross's illegal-entry-point-name set, reached from
++  //     CompilerMSL::compile, which segfaulted.
++  //
++  // Those are two symptoms of one cause, and this is the cause. The workers
++  // must not outlive the device whose Metal handles they compile against.
++  //
++  // Restartable: enqueue() calls ensureStartedLocked(), so a device created
++  // after this brings the pool back up.
++  void shutdownPsoWorkers() {
++    s_psoWorkers.shutdown();
++  }
++
+   // ==========================================================================
+   // Persistent PSO pre-warm ("state cache"). The metallib (shader source->AIR)
+   // is disk-cached, but the PSO objects (newRenderPipelineState, vs+fs+state)
+--- a/src/d3d9fe/d9mt_device.cpp
++++ b/src/d3d9fe/d9mt_device.cpp
+@@ -1,3 +1,4 @@
++#include <type_traits>
+ // d9mt: Metal backend — DxvkDevice + DxvkObjects member classes.
+ //
+ // Implements the device-level surface of docs/BACKEND-SURFACE.md §2.3/§2.4:
+@@ -20,7 +21,7 @@
+ #include "../../vendor/dxvk/src/dxvk/dxvk_device.h"
+ #include "../../vendor/dxvk/src/dxvk/dxvk_queue.h"
+ 
+-#include "../../vendor/spirv-cross/spirv_msl.hpp"
++#include "../spirv-cross/spirv_msl.hpp"
+ 
+ namespace dxvk::d9mt {
+ 
+@@ -40,7 +41,7 @@
+     VKAPI_ATTR VkResult VKAPI_CALL fakeCreateDescriptorSetLayout(
+             VkDevice, const VkDescriptorSetLayoutCreateInfo*,
+       const VkAllocationCallbacks*, VkDescriptorSetLayout* pSetLayout) {
+-      *pSetLayout = ++g_fakeCookie;
++      *pSetLayout = reinterpret_cast<std::remove_reference_t<decltype(*pSetLayout)>>(static_cast<uintptr_t>(++g_fakeCookie));
+       return VK_SUCCESS;
+     }
+ 
+@@ -51,7 +52,7 @@
+     VKAPI_ATTR VkResult VKAPI_CALL fakeCreateDescriptorUpdateTemplate(
+             VkDevice, const VkDescriptorUpdateTemplateCreateInfo*,
+       const VkAllocationCallbacks*, VkDescriptorUpdateTemplate* pTemplate) {
+-      *pTemplate = ++g_fakeCookie;
++      *pTemplate = reinterpret_cast<std::remove_reference_t<decltype(*pTemplate)>>(static_cast<uintptr_t>(++g_fakeCookie));
+       return VK_SUCCESS;
+     }
+ 
+@@ -62,7 +63,7 @@
+     VKAPI_ATTR VkResult VKAPI_CALL fakeCreatePipelineLayout(
+             VkDevice, const VkPipelineLayoutCreateInfo*,
+       const VkAllocationCallbacks*, VkPipelineLayout* pPipelineLayout) {
+-      *pPipelineLayout = ++g_fakeCookie;
++      *pPipelineLayout = reinterpret_cast<std::remove_reference_t<decltype(*pPipelineLayout)>>(static_cast<uintptr_t>(++g_fakeCookie));
+       return VK_SUCCESS;
+     }
+ 
+@@ -266,7 +267,15 @@
+   }
+ 
+ 
++  namespace d9mt { void shutdownPsoWorkers(); }
++
+   DxvkDevice::~DxvkDevice() {
++    // Stop the background PSO compiles first: they run against this device's
++    // Metal handles, and left alone they outlive static destruction and use
++    // other translation units' statics after free. See the comment on
++    // shutdownPsoWorkers in d9mt_context.cpp.
++    d9mt::shutdownPsoWorkers();
++
+     // drain all in-flight GPU work so tracked resources are safe to destroy
+     this->waitForIdle();
+     d9mt::logf("DxvkDevice: destroyed");
+@@ -628,7 +637,11 @@
+     // spin-yield until the status atomic leaves VK_NOT_READY
+     VkResult result = status->result.load();
+ 
++    uint64_t spins = 0;
+     while (result == VK_NOT_READY) {
++      if ((++spins & 0xFFFFFF) == 0)
++        d9mt::logf("waitForSubmission: STILL SPINNING spins=%lluM",
++          (unsigned long long)(spins >> 20));
+       dxvk::this_thread::yield();
+       result = status->result.load();
+     }
+@@ -639,7 +652,10 @@
+ 
+   void DxvkDevice::waitForFence(sync::Fence& fence, uint64_t value) {
+     auto t0 = dxvk::high_resolution_clock::now();
++    d9mt::logf("waitForFence: BEGIN value=%llu (cur=%llu)",
++      (unsigned long long)value, (unsigned long long)fence.value());
+     fence.wait(value);
++    d9mt::logf("waitForFence: END value=%llu", (unsigned long long)value);
+     auto t1 = dxvk::high_resolution_clock::now();
+ 
+     auto us = std::chrono::duration_cast<std::chrono::microseconds>(t1 - t0);
+@@ -660,8 +676,13 @@
+     // tracking command list retires, so polling always makes progress.
+     auto t0 = dxvk::high_resolution_clock::now();
+ 
+-    while (resource.isInUse(access))
++    uint64_t spins = 0;
++    while (resource.isInUse(access)) {
++      if ((++spins & 0xFFFFFF) == 0)
++        d9mt::logf("waitForResource: STILL SPINNING access=%d spins=%lluM",
++          (int)access, (unsigned long long)(spins >> 20));
+       dxvk::this_thread::yield();
++    }
+ 
+     auto t1 = dxvk::high_resolution_clock::now();
+     auto us = std::chrono::duration_cast<std::chrono::microseconds>(t1 - t0);
+@@ -1459,7 +1480,8 @@
+     // No VkQueryPool on Metal; the pool handle is a unique non-zero cookie
+     // so that getQuery() pairs remain distinguishable.
+     Pool& pool = m_pools.emplace_back();
+-    pool.pool    = ++d9mt::g_fakeCookie;
++    pool.pool    = reinterpret_cast<VkQueryPool>(
++      static_cast<uintptr_t>(++d9mt::g_fakeCookie));
+     pool.queries = new DxvkGpuQuery[m_queryPoolSize];
+ 
+     for (uint32_t i = 0; i < m_queryPoolSize; i++) {
+--- a/src/d3d9fe/d9mt_instance.cpp
++++ b/src/d3d9fe/d9mt_instance.cpp
+@@ -265,8 +265,12 @@
+       if (!pCreateInfo || !pCreateInfo->hwnd || !pSurface)
+         return VK_ERROR_INITIALIZATION_FAILED;
+ 
+-      *pSurface = static_cast<VkSurfaceKHR>(
+-        reinterpret_cast<uintptr_t>(pCreateInfo->hwnd));
++      /*
++       * The HWND is smuggled through as the surface handle. On i686 a
++       * VkSurfaceKHR is a uint64 and this was a widening cast; on arm64 it is a
++       * pointer, so it round-trips directly.
++       */
++      *pSurface = reinterpret_cast<VkSurfaceKHR>(pCreateInfo->hwnd);
+       return VK_SUCCESS;
+     }
+ 
+--- a/src/d3d9fe/d9mt_presenter.cpp
++++ b/src/d3d9fe/d9mt_presenter.cpp
+@@ -799,6 +799,7 @@
+     if (tracker != nullptr)
+       tracker->notifyGpuPresentEnd(frameId);
+ 
++    d9mt::logf("signalFrame: signal frameId=%llu", (unsigned long long)frameId);
+     m_signal->signal(frameId);
+     m_lastSignaled = frameId;
+   }
+--- a/src/d3d9fe/d9mt_shader.cpp
++++ b/src/d3d9fe/d9mt_shader.cpp
+@@ -30,7 +30,7 @@
+ #include "d9mt_draw.h"
+ #include "d9mt_trace.h"
+ 
+-#include "../../vendor/spirv-cross/spirv_msl.hpp"
++#include "../spirv-cross/spirv_msl.hpp"
+ #include "../../vendor/dxvk/src/util/sha1/sha1_util.h"
+ 
+ namespace dxvk::d9mt {
+--- a/src/d3d9fe/d9mt_watcher.cpp
++++ b/src/d3d9fe/d9mt_watcher.cpp
+@@ -8,6 +8,7 @@
+ // submission fence, staging fence) and resource track-release run through
+ // here.
+ 
++#include <atomic>
+ #include <queue>
+ #include <utility>
+ 
+@@ -82,8 +83,16 @@
+ 
+           lock.unlock();
+ 
++          static std::atomic<uint64_t> s_wseq{0};
++          uint64_t wseq = s_wseq.fetch_add(1);
++          logf("watcher[%llu]: dequeued cmdbuf=%p hasCb=%d",
++            (unsigned long long)wseq, (void*)(uintptr_t)entry.cmdbuf,
++            entry.callback ? 1 : 0);
++
+           if (entry.cmdbuf) {
++            logf("watcher[%llu]: waitUntilCompleted BEGIN", (unsigned long long)wseq);
+             MTLCommandBuffer_waitUntilCompleted(entry.cmdbuf);
++            logf("watcher[%llu]: waitUntilCompleted END", (unsigned long long)wseq);
+ 
+             if (MTLCommandBuffer_status(entry.cmdbuf) == WMTCommandBufferStatusError) {
+               Logger::err("d9mt: command buffer completed with error");
+@@ -92,8 +101,11 @@
+             }
+           }
+ 
+-          if (entry.callback)
++          if (entry.callback) {
++            logf("watcher[%llu]: callback BEGIN", (unsigned long long)wseq);
+             entry.callback();
++            logf("watcher[%llu]: callback END", (unsigned long long)wseq);
++          }
+ 
+           if (entry.cmdbuf)
+             NSObject_release(entry.cmdbuf);

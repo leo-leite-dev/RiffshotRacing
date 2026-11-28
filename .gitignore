@@ -1,0 +1,118 @@
+build*
+bin
+extern
+.qtcreator
+.vs
+*.vcxproj.*
+
+# Compiled Object files
+*.slo
+*.lo
+*.o
+*.obj
+
+# Precompiled Headers
+*.gch
+*.pch
+
+# Compiled Dynamic libraries
+*.so
+*.dylib
+*.dll
+
+# Fortran module files
+*.mod
+
+# Compiled Static libraries
+*.lai
+*.la
+*.a
+#*.lib
+
+# Executables
+*.exe
+*.out
+*.app
+
+# Python bytecode from tools/
+__pycache__/
+*.pyc
+
+# === RIFFSHOT RACING V2 ===
+
+# Builds and compiler artifacts
+/build/
+/bin/
+/extern/
+/out/
+/dist/
+*.pdb
+*.ilk
+*.exp
+*.idb
+*.tlog
+*.dmp
+CMakeUserPresets.json
+CMakeCache.txt
+CMakeFiles/
+
+# Local development environment
+.idea/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Downloads and backups
+/downloads/
+/backups/
+/release-backups/
+/referencias-locais/
+/temp/
+/tmp/
+*.bak
+*.backup
+*.tmp
+*.7z
+*.rar
+
+# Original game assets and local saves
+/Data/
+/saves/
+/profiles/
+/SaveGames/
+/Motor-Rock-Assets/
+*.sav
+user.xml
+
+# Logs and QA artifacts
+*.log
+appLog.txt
+/previews-ui/
+/screenshots/
+/test-results/
+/playwright-report/
+
+# Secrets and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.p12
+
+# Operating system files
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# Local AI and Python caches
+.cache/
+.venv/
+__pycache__/
+*.pyc
+
+# Additional local binaries and archives
+*.lib
+*.zip
