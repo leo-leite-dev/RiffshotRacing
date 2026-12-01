@@ -67,6 +67,67 @@ O log da aplicação, quando gerado, é `bin/Release/appLog.txt`. Use um perfil 
 teste isolado para verificações que possam gravar progresso; não use saves reais
 para smoke tests.
 
+### Execução simultânea por worktree
+
+O executável não contém bloqueio de instância única: as duas entradas nativas
+(`RRR3d.cpp` e `sdl_shell.cpp`) inicializam diretamente o jogo. O bloqueio
+operacional relevante é o compartilhamento do runtime: no arranque, o jogo muda
+o diretório atual para a pasta do executável, limpa `appLog.txt` e lê/grava XML,
+perfis e progresso por caminhos relativos. Não execute duas instâncias usando o
+mesmo `bin/Release`. Não há automação de QA/runner no repositório que imponha fila
+ou bloqueie processos. O teste do launcher foi executado com
+`powershell.exe -NoProfile -ExecutionPolicy Bypass -File ...`; o Bypass valeu
+somente para o processo filho e não alterou a política global do Windows.
+
+Cada worktree deve ter seu próprio `bin/Release` completo, incluindo executável,
+DLLs e recursos/XML; os arquivos graváveis ficam então separados por diretório.
+O script `tools/run-worktree.ps1` inicia o executável da worktree indicada e
+retorna raiz, runtime, PID, HWND, título da janela e log. Recusa iniciar outra
+instância apontada ao mesmo `RRR3d.exe` em execução. Não encerra nem sinaliza
+processos existentes. Em máquinas cuja política bloqueia scripts, invoque cada
+worktree em processo PowerShell com Bypass limitado a esse processo:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File `
+  'D:\Projetos\Games\RIFFSHOT-RACING-V2\tools\run-worktree.ps1' `
+  -Worktree 'D:\Projetos\Games\RIFFSHOT-RACING-V2'
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File `
+  'D:\Projetos\Games\RIFFSHOT-RACING-V2\tools\run-worktree.ps1' `
+  -Worktree 'D:\Projetos\Games\RIFFSHOT-RACING-V2-CarSelection'
+```
+
+Para capturar cada janela sem ativá-la, use o PID e HWND retornados pelo
+launcher. `tools/capture-worktree-window.ps1` valida que o HWND pertence ao PID
+e usa `PrintWindow(PW_RENDERFULLCONTENT)`, salvando PNGs separados nomeados por
+PID/HWND. A captura não chama `SetForegroundWindow`, não injeta input nem encerra
+processos. A validação visual final capturou duas instâncias simultâneas das
+worktrees principal e `PilotSelection`: ambas chegaram ao menu RIFFSHOT, com
+capturas reais 1936×1119 e logs registrando `game start`. Os PNGs de evidência
+foram mantidos fora do repositório em `%TEMP%\opencode\riffshot-worktree-phase1-phase2`.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File `
+  'D:\Projetos\Games\RIFFSHOT-RACING-V2\tools\capture-worktree-window.ps1' `
+  -Worktree 'D:\Projetos\Games\RIFFSHOT-RACING-V2' `
+  -ProcessId 1234 -WindowHandle 0x123456 -OutputPath `
+  'C:\Users\Sille\AppData\Local\Temp\opencode\capture-pid-1234-hwnd-123456.png'
+```
+
+No build Win32 atual, eventos de teclado chegam à janela com foco; leituras de
+teclas via `GetAsyncKeyState` também consultam o estado global do sistema. O
+mouse/cursor físico é igualmente compartilhado. Portanto, capturas por HWND são
+independentes, mas controlar simultaneamente duas instâncias com um único
+teclado/mouse sem trocar foco ou adicionar uma camada de input independente não
+é suportado nem foi implementado. A captura não disputa foco.
+
+O build CMake já grava em
+`<raiz da worktree>\bin\Release`; portanto, não aponte duas worktrees para a
+mesma pasta de runtime nem compartilhe saves/configurações por links. Use cópias
+de perfil descartáveis para testes que alterem progresso. Cada instância mantém
+as configurações e o comportamento de jogo atuais. Grave capturas e evidências
+fora da worktree (por exemplo, em `%TEMP%\opencode`) para não misturar saídas
+entre branches. Não há fila de execução.
+
 ## Licenças e conteúdo
 
 O arquivo `LICENSE` contém a GNU GPL versão 3 para o código coberto por essa
