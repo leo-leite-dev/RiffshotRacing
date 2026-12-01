@@ -2,6 +2,7 @@
 
 #include "net/NetPlayer.h"
 #include "game/World.h"
+#include "game/PilotCatalog.h"
 
 namespace r3d
 {
@@ -301,6 +302,7 @@ void NetPlayer::OnSetGamerId(const net::NetMessage& msg, const net::NetCmdHeader
 
 	net::Read(stream, gamerId);
 	net::Read(stream, failed);
+	gamerId = CanonicalPilotGamerId(gamerId);
 
 	if (_net->isHost())
 	{
@@ -782,11 +784,15 @@ int NetPlayer::GetGamerId() const
 
 void NetPlayer::SetGamerId(int value)
 {
-	SendGamerId(value, false, net::cNetTargetAll);
+	SendGamerId(CanonicalPilotGamerId(value), false, net::cNetTargetAll);
 }
 
 bool NetPlayer::CheckGamerId(int value) const
 {
+	value = CanonicalPilotGamerId(value);
+	if (!FindPilotByGamerId(value))
+		return false;
+
 	for (NetGame::NetPlayers::const_iterator iter = _net->netPlayers().begin(); iter != _net->netPlayers().end(); ++iter)
 	{
 		if (*iter == this)
@@ -801,11 +807,10 @@ bool NetPlayer::CheckGamerId(int value) const
 
 int NetPlayer::GenerateGamerId() const
 {
-	Tournament& tournament = _net->game()->GetRace()->GetTournament();
-
-	for (Tournament::Planets::const_iterator iter = tournament.GetGamers().begin(); iter != tournament.GetGamers().end(); ++iter)
-		if (CheckGamerId((*iter)->GetId()))
-			return (*iter)->GetId();
+	const std::vector<PilotProfile>& pilots = GetPilotCatalog();
+	for (std::vector<PilotProfile>::const_iterator iter = pilots.begin(); iter != pilots.end(); ++iter)
+		if (CheckGamerId(iter->gamerId))
+			return iter->gamerId;
 
 	return -1;
 }

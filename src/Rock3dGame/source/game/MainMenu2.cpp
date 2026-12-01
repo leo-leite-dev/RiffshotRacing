@@ -2192,21 +2192,16 @@ MainMenu::MainMenu(Menu* menu, gui::Widget* parent, bool showSplash): _menu(menu
 	_root = _menu->GetGUI()->CreateDummy();
 	_root->SetParent(parent);
 
-	_winFrame = _menu->CreatePlane(_root, NULL, "", false, IdentityVec2, gui::Material::bmTransparency);
-	_winFrame->SetAnchor(gui::Widget::waCenter);
-	riffshotui::StylePanel(_winFrame, riffshotui::cBackground);
-
-	_topPanel = menu->CreatePlane(_root, NULL, "", false, IdentityVec2, gui::Material::bmTransparency);
-	_topPanel->SetAlign(gui::Widget::waCenter);
-	riffshotui::StylePanel(_topPanel, riffshotui::cAccent);
-
-	_bottomPanel = menu->CreatePlane(_root, NULL, "", false, IdentityVec2, gui::Material::bmTransparency);
-	_bottomPanel->SetAnchor(gui::Widget::waBottom);
-	_bottomPanel->SetAlign(gui::Widget::waBottom);
-	riffshotui::StylePanel(_bottomPanel, D3DXCOLOR(1.0f, 0.19f, 0.35f, 0.85f));
-
-	_version = menu->CreateLabel("RIFFSHOT RACING", _root, "Header", NullVec2, gui::Text::haCenter, gui::Text::vaCenter, riffshotui::cTextSelected);
-	_brandTagline = menu->CreateLabel("SINTA A BATIDA. PISE FUNDO. ABRA FOGO.", _root, "Small", NullVec2, gui::Text::haCenter, gui::Text::vaCenter, riffshotui::cMuted);
+	_background = menu->CreatePlane(_root, NULL, "..\\..\\..\\assets\\ui\\main-menu-rock-neon.png", false, IdentityVec2, gui::Material::bmTransparency);
+	_background->SetAnchor(gui::Widget::waCenter);
+	for (int i = 0; i < ARRAY_LENGTH(_menuLines); ++i)
+	{
+		_menuLines[i] = menu->CreatePlane(_root, NULL, "", false, D3DXVECTOR2(1.0f, 2.0f), gui::Material::bmTransparency);
+		D3DXCOLOR lineColor = riffshotui::cTextSelected;
+		lineColor.a = 0.78f;
+		riffshotui::StylePanel(_menuLines[i], lineColor);
+		_menuLines[i]->SetVisible(false);
+	}
 
 	_mainFrame = new MainFrame(menu, this, _root);
 	_gameMode = new GameModeFrame(menu, this, _root);
@@ -2263,11 +2258,9 @@ MainMenu::~MainMenu()
 	delete _mainFrame;
 	delete _splash;
 
-	_menu->ReleaseWidget(_brandTagline);
-	_menu->ReleaseWidget(_version);
-	_menu->ReleaseWidget(_bottomPanel);
-	_menu->ReleaseWidget(_topPanel);
-	_menu->GetGUI()->ReleaseWidget(_winFrame);
+	for (int i = 0; i < ARRAY_LENGTH(_menuLines); ++i)
+		_menu->ReleaseWidget(_menuLines[i]);
+	_menu->GetGUI()->ReleaseWidget(_background);
 
 	_menu->GetGUI()->ReleaseWidget(_root);
 }
@@ -2299,26 +2292,40 @@ void MainMenu::ApplyState(State state)
 
 void MainMenu::AdjustMenuItems(const D3DXVECTOR2& vpSize)
 {
+	for (int i = 0; i < ARRAY_LENGTH(_menuLines); ++i)
+		_menuLines[i]->SetVisible(false);
+
 	if (_menuItems.size() > 0)
 	{
 		int index = 0;
-		const float buttonWidth = std::max(280.0f, std::min(640.0f, vpSize.x - 64.0f));
-		const float buttonHeight = std::max(42.0f, std::min(58.0f, vpSize.y * 0.075f));
+		const float buttonWidth = std::max(210.0f, std::min(420.0f, vpSize.x * 0.27f));
+		const float buttonHeight = std::max(38.0f, std::min(58.0f, vpSize.y * 0.075f));
 		const float gap = std::max(7.0f, buttonHeight * 0.16f);
 		int visibleCount = 0;
 		for (unsigned i = 0; i < _menuItems.size(); ++i)
 			if (_menuItems[i]->GetVisible())
 				++visibleCount;
 		const float totalHeight = visibleCount * buttonHeight + std::max(0, visibleCount - 1) * gap;
-		const float top = std::max(vpSize.y * 0.31f, (vpSize.y - totalHeight) * 0.5f);
+		const float top = std::max(8.0f, vpSize.y * 0.61f - totalHeight * 0.5f);
 
 		for (unsigned i = 0; i < _menuItems.size(); ++i)
 		{
 			if (!_menuItems[i]->GetVisible())
+			{
+				if (i < ARRAY_LENGTH(_menuLines))
+					_menuLines[i]->SetVisible(false);
 				continue;
+			}
 
 			_menuItems[i]->SetSize(D3DXVECTOR2(buttonWidth, buttonHeight));
-			_menuItems[i]->SetPos(vpSize.x / 2.0f, top + buttonHeight / 2.0f + index * (buttonHeight + gap));
+			const float itemY = top + buttonHeight / 2.0f + index * (buttonHeight + gap);
+			_menuItems[i]->SetPos(D3DXVECTOR2(vpSize.x * 0.145f, itemY));
+			if (i < ARRAY_LENGTH(_menuLines))
+			{
+				_menuLines[i]->SetPos(D3DXVECTOR2(vpSize.x * 0.145f, itemY));
+				_menuLines[i]->SetSize(D3DXVECTOR2(buttonWidth, 2.0f));
+				_menuLines[i]->SetVisible(true);
+			}
 			++index;
 		}
 	}
@@ -2423,16 +2430,8 @@ void MainMenu::AdjustLayout(const D3DXVECTOR2& vpSize)
 {
 	AdjustMenuItems(vpSize);
 
-	_winFrame->SetPos(vpSize / 2.0f);
-	_winFrame->SetSize(vpSize);
-	_topPanel->SetPos(D3DXVECTOR2(vpSize.x / 2.0f, vpSize.y * 0.12f));
-	_topPanel->SetSize(D3DXVECTOR2(std::max(1.0f, vpSize.x - 64.0f), 2.0f));
-	_bottomPanel->SetPos(D3DXVECTOR2(vpSize.x / 2.0f, vpSize.y - 30.0f));
-	_bottomPanel->SetSize(D3DXVECTOR2(std::max(1.0f, vpSize.x - 64.0f), 2.0f));
-	_version->SetPos(D3DXVECTOR2(vpSize.x / 2.0f, vpSize.y * 0.1f));
-	_version->SetSize(D3DXVECTOR2(vpSize.x - 48.0f, 34.0f));
-	_brandTagline->SetPos(D3DXVECTOR2(vpSize.x / 2.0f, vpSize.y - 30.0f));
-	_brandTagline->SetSize(D3DXVECTOR2(vpSize.x - 48.0f, 22.0f));
+	_background->SetPos(vpSize / 2.0f);
+	_background->SetSize(Menu::StretchImage(Menu::GetImageSize(_background->GetMaterial()), vpSize, true, true));
 	_splash->AdjustLayout(vpSize);
 
 	_mainFrame->AdjustLayout(vpSize);
@@ -2458,6 +2457,15 @@ void MainMenu::Show(bool value)
 {
 	GetRoot()->SetVisible(value);
 	_stateStack.clear();
+}
+
+void MainMenu::SetMenuItemsVisible(bool value)
+{
+	for (unsigned i = 0; i < _menuItems.size(); ++i)
+		_menuItems[i]->SetVisible(value);
+
+	for (int i = 0; i < ARRAY_LENGTH(_menuLines); ++i)
+		_menuLines[i]->SetVisible(value && static_cast<unsigned>(i) < _menuItems.size());
 }
 
 void MainMenu::OnProgress(float deltaTime)
@@ -2679,6 +2687,7 @@ gui::Button* MainMenu::CreateMenuButton(const lsl::string& name, gui::Widget* pa
 	gui::Button* button = _menu->CreateMenuButton(name, "Header", "", "", parent, guiEvent,
 		D3DXVECTOR2(620.0f, 54.0f), gui::Button::bsSelAnim, riffshotui::cText, Menu::ssButton1);
 	riffshotui::StyleButton(button);
+	riffshotui::SetSolidMaterial(button->GetOrCreateFon(), D3DXCOLOR(0, 0, 0, 0));
 	return button;
 }
 

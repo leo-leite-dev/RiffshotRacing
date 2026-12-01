@@ -2,6 +2,7 @@
 #include "game/World.h"
 
 #include "game/Player.h"
+#include "game/PilotCatalog.h"
 
 namespace r3d
 {
@@ -2149,7 +2150,7 @@ int Player::GetGamerId() const
 
 void Player::SetGamerId(int value)
 {
-	_gamerId = value;
+	_gamerId = CanonicalPilotGamerId(value);
 }
 
 unsigned Player::GetNetSlot() const
@@ -2227,6 +2228,13 @@ void Player::SetBlockTime(float value)
 
 graph::Tex2DResource* Player::GetPhoto()
 {
+	if (const PilotProfile* pilot = GetPilotProfile())
+	{
+		if (!pilot->legacyPortraitTexture.empty())
+			return _race->GetTexture(pilot->legacyPortraitTexture);
+		return NULL;
+	}
+
 	const Planet::PlayerData* plr = _race->GetTournament().GetPlayerData(_gamerId);
 	
 	return plr ? plr->photo : NULL;
@@ -2234,9 +2242,20 @@ graph::Tex2DResource* Player::GetPhoto()
 
 const std::string& Player::GetName()
 {
+	if (!_netName.empty())
+		return _netName;
+
+	if (const PilotProfile* pilot = GetPilotProfile())
+		return pilot->name;
+
 	const Planet::PlayerData* plr = _race->GetTournament().GetPlayerData(_gamerId);
 
-	return !_netName.empty() ? _netName : (plr ? plr->name : scNull);
+	return plr ? plr->name : scNull;
+}
+
+const PilotProfile* Player::GetPilotProfile() const
+{
+	return FindPilotByGamerId(_gamerId);
 }
 
 bool Player::IsHuman()

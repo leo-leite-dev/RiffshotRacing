@@ -1568,31 +1568,8 @@ void GameMode::Run(bool playIntro)
 {
 	if (_startGame || _startUpTime != -1)
 		return;
-	_startUpTime = 0;
-
-	if (playIntro)
-	{
-		_guiLogo = _world->GetGraph()->GetGUI().CreatePlaneFon();
-		_guiLogo->GetMaterial().GetSampler().GetOrCreateTex()->GetOrCreateData()->SetFileName("Data\\GUI\\yardLogo.png");
-		_guiLogo->GetMaterial().GetSampler().GetTex()->Init(_world->GetGraph()->GetEngine());
-		_guiLogo->GetMaterial().SetBlending(gui::Material::bmTransparency);
-		_guiLogo->GetMaterial().SetColor(D3DXCOLOR(1, 1, 1, 0));
-
-		_guiLogo2 = _world->GetGraph()->GetGUI().CreatePlaneFon();
-		_guiLogo2->GetMaterial().GetSampler().GetOrCreateTex()->GetOrCreateData()->SetFileName("Data\\GUI\\laboratoria24.png");		
-		_guiLogo2->GetMaterial().GetSampler().GetTex()->Init(_world->GetGraph()->GetEngine());
-		_guiLogo2->GetMaterial().SetBlending(gui::Material::bmTransparency);
-		_guiLogo2->GetMaterial().SetColor(D3DXCOLOR(1, 1, 1, 0));
-	}
-
-	_guiStartup = _world->GetGraph()->GetGUI().CreatePlaneFon();
-	_guiStartup->GetMaterial().GetSampler().GetOrCreateTex()->GetOrCreateData()->SetFileName("Data\\GUI\\startLogo.dds");
-	_guiStartup->GetMaterial().GetSampler().GetTex()->Init(_world->GetGraph()->GetEngine());
-	_guiStartup->GetMaterial().GetSampler().SetFiltering(graph::Sampler2d::sfLinear);
-	_guiStartup->GetMaterial().SetBlending(gui::Material::bmTransparency);	
-	_guiStartup->GetMaterial().SetColor(D3DXCOLOR(1, 1, 1, 0));
-
-	AdjustGameStartup();
+	(void)playIntro;
+	_startUpTime = -3;
 	_world->GetGraph()->SetGUIMode(true);
 
 	_menuMusic->Play(false);
@@ -2070,7 +2047,6 @@ void GameMode::OnFrame(float deltaTime, float pxAlpha)
 		}
 		else if (_startUpTime == -2)
 		{
-			_guiStartup->GetMaterial().SetColor(D3DXCOLOR(1, 1, 1, 1));
 			_startUpTime = -3;
 		}
 		else if (_guiLogo)

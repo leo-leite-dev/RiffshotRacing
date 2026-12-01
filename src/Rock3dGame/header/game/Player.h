@@ -16,6 +16,7 @@ class Map;
 class Slot;
 class WeaponItem;
 class MobilityItem;
+struct PilotProfile;
 
 class SlotItem: public Object, public Serializable, protected IProgressEvent
 {
@@ -636,6 +637,7 @@ public:
 
 	graph::Tex2DResource* GetPhoto();
 	const std::string& GetName();
+	const PilotProfile* GetPilotProfile() const;
 
 	bool IsHuman();
 	bool IsComputer();

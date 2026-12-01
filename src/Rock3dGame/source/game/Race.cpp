@@ -2,7 +2,10 @@
 #include "game/World.h"
 
 #include "game/Race.h"
+#include "game/PilotCatalog.h"
 #include "lslSerialFileXML.h"
+
+#include <set>
 
 #ifdef _DEBUG
 	//#define DEBUG_WEAPON 1
@@ -4303,6 +4306,8 @@ void Planet::SaveTo(lsl::SWriter* writer, Tournament* owner)
 		lsl::SWriter* child = players->NewDummyNode(sstream.str().c_str());
 
 		child->WriteValue("id", iter->id);
+		if (!iter->pilotId.empty())
+			child->WriteValue("pilotId", iter->pilotId);
 		lsl::SWriteValue(child, "name", iter->name);
 		lsl::SWriteValue(child, "bonus", iter->bonus);
 		child->WriteRef("photo", iter->photo);		
@@ -4437,6 +4442,7 @@ void Planet::LoadFrom(lsl::SReader* reader, Tournament* owner)
 			PlayerData player;
 
 			child->ReadValue("id", player.id);
+			child->ReadValue("pilotId", player.pilotId);
 			lsl::SReadValue(child, "name", player.name);
 			lsl::SReadValue(child, "bonus", player.bonus);
 			child->ReadValue("maxPass", player.maxPass);
@@ -4806,7 +4812,7 @@ Planet::PlayerData Planet::GetBoss() const
 
 
 
-Tournament::Tournament(Race* race, const std::string& name): _race(race), _curPlanet(0), _curTrack(0), _wheater(Environment::ewFair), _wheaterNightPass(false), _lapsCount(4)
+Tournament::Tournament(Race* race, const std::string& name): _race(race), _curPlanet(0), _curTrack(0), _wheater(Environment::ewFair), _wheaterNightPass(false), _lapsCount(4), _pilotCatalogVersion(0)
 {	
 	SetName(name);
 	SetOwner(race);
@@ -5757,21 +5763,42 @@ void Tournament::LoadPlanets()
 
 void Tournament::LoadGamers()
 {
-	{
-		Planet* planet = AddGamer();
-		planet->SetName(_SC(scEarth));
-		planet->SetInfo(_SC(scEarthInfo));
-		planet->SetMesh(_race->GetMesh("GUI\\planet.r3d"));
-		planet->SetTexture(_race->GetTexture("GUI\\earth.dds"));
+	ClearGamers();
 
-		{
-			Planet::PlayerData data;
-			data.id = Race::cHuman;
-			data.name = scTyler;
-			data.photo = _race->GetTexture("GUI\\Chars\\tyler.png");
-			planet->InsertPlayer(data);
-		}
+	std::string validationError;
+	if (!ValidatePilotCatalog(validationError))
+	{
+		LSL_LOG(lsl::StrFmt("pilot catalog invalid: %s", validationError.c_str()));
+		LSL_ASSERT(false);
+		return;
 	}
+
+	const std::vector<PilotProfile>& pilots = GetPilotCatalog();
+	for (std::vector<PilotProfile>::const_iterator iter = pilots.begin(); iter != pilots.end(); ++iter)
+	{
+		Planet* gamer = AddGamer();
+		gamer->SetName(iter->name);
+
+		if (!iter->legacyPlanetTexture.empty())
+		{
+			gamer->SetMesh(_race->GetMesh("GUI\\planet.r3d"));
+			gamer->SetTexture(_race->GetTexture(iter->legacyPlanetTexture));
+		}
+
+		Planet::PlayerData data;
+		data.id = iter->gamerId;
+		data.pilotId = iter->id;
+		data.name = iter->name;
+		data.bonus = FormatPilotBonusText(*iter);
+		data.photo = !iter->legacyPortraitTexture.empty()
+			? _race->GetTexture(iter->legacyPortraitTexture) : NULL;
+		data.maxPass = 0;
+		gamer->InsertPlayer(data);
+	}
+
+	_pilotCatalogVersion = cPilotCatalogVersion;
+	LSL_LOG(lsl::StrFmt("pilot catalog loaded: version=%u profiles=%u",
+		_pilotCatalogVersion, static_cast<unsigned>(pilots.size())));
 }
 
 void Tournament::LoadLib()
@@ -5782,16 +5809,25 @@ void Tournament::LoadLib()
 	lsl::RootNode rootNode("tournametRoot", _race);
 
 	try
-	{		
-		SerialFileXML xml;		
+	{
+		SerialFileXML xml;
 		xml.LoadNodeFromFile(rootNode, "tournamet.xml");
 
 		rootNode.Load(this);
+		if (_pilotCatalogVersion > cPilotCatalogVersion)
+		{
+			LSL_LOG(lsl::StrFmt("unsupported pilot catalog version: %u", _pilotCatalogVersion));
+			return;
+		}
+
+		// Keep the legacy file's campaign planets and per-pass loadouts, while the
+		// code-owned pilot catalog becomes the one runtime gamer roster.
+		LoadGamers();
 	}
 	catch (const EUnableToOpen&)
 	{
-		LoadGamers();
 		LoadPlanets();
+		LoadGamers();
 		rootNode.Save(this);
 
 		SerialFileXML xml;
@@ -5801,6 +5837,8 @@ void Tournament::LoadLib()
 
 void Tournament::Save(lsl::SWriter* writer)
 {
+	writer->WriteValue("pilotCatalogVersion", cPilotCatalogVersion);
+
 	lsl::SWriter* planets = writer->NewDummyNode("planets");
 	int i = 0;
 	for (Planets::iterator iter = _planets.begin(); iter != _planets.end(); ++iter, ++i)
@@ -5828,6 +5866,8 @@ void Tournament::Load(lsl::SReader* reader)
 {
 	ClearGamers();
 	ClearPlanets();
+	_pilotCatalogVersion = 0;
+	reader->ReadValue("pilotCatalogVersion", _pilotCatalogVersion);
 
 	lsl::SReader* planets = reader->ReadValue("planets");
 	if (planets)
@@ -5954,6 +5994,7 @@ Tournament::Planets::iterator Tournament::FindGamer(Planet* gamer)
 
 Planet* Tournament::GetGamer(int gamerId)
 {
+	gamerId = CanonicalPilotGamerId(gamerId);
 	for (Planets::iterator iter = _gamers.begin(); iter != _gamers.end(); ++iter)
 		if ((*iter)->GetId() == gamerId)
 			return *iter;
@@ -6140,6 +6181,7 @@ void Tournament::SetLapsCount(unsigned value)
 
 const Planet::PlayerData* Tournament::GetPlayerData(int id) const
 {
+	id = CanonicalPilotGamerId(id);
 	for (Planets::const_iterator iter = _gamers.begin(); iter != _gamers.end(); ++iter)
 	{
 		const Planet::PlayerData* plrData = (*iter)->GetPlayer(id);
@@ -6152,6 +6194,9 @@ const Planet::PlayerData* Tournament::GetPlayerData(int id) const
 
 const Planet::PlayerData* Tournament::GetPlayerData(const std::string& name) const
 {
+	if (const PilotProfile* pilot = FindPilotByLegacyName(name))
+		return GetPlayerData(pilot->gamerId);
+
 	for (Planets::const_iterator iter = _gamers.begin(); iter != _gamers.end(); ++iter)
 	{
 		const Planet::PlayerData* plrData = (*iter)->GetPlayer(name);
@@ -7627,37 +7672,30 @@ void Race::StartRace()
 			_human->SetCurWeapon(0);
 		}
 
+		std::set<int> usedPilotIds;
+		for (PlayerList::const_iterator iter = _playerList.begin(); iter != _playerList.end(); ++iter)
+			if (!(*iter)->IsComputer() && FindPilotByGamerId((*iter)->GetGamerId()))
+				usedPilotIds.insert(CanonicalPilotGamerId((*iter)->GetGamerId()));
+
+		const std::vector<PilotProfile>& pilots = GetPilotCatalog();
 		for (unsigned i = 0; i < _aiPlayers.size(); ++i)
 		{
 			AIPlayer* plr = _aiPlayers[i];
-			int gamerId = plr->GetPlayer()->GetGamerId();
-
-			for (PlayerList::iterator iter = _playerList.begin(); iter != _playerList.end(); ++iter)
-			{
-				if (plr->GetPlayer()->IsComputer() && *iter != plr->GetPlayer() && (*iter)->GetGamerId() == gamerId)
+			int gamerId = -1;
+			for (std::vector<PilotProfile>::const_iterator iter = pilots.begin(); iter != pilots.end(); ++iter)
+				if (usedPilotIds.find(iter->gamerId) == usedPilotIds.end())
 				{
-					for (Tournament::Planets::const_iterator iter2 = _tournament->GetGamers().begin(); iter2 != _tournament->GetGamers().end(); ++iter2)
-					{
-						bool isFind = false;
-
-						for (PlayerList::iterator iter3 = _playerList.begin(); iter3 != _playerList.end(); ++iter3)
-							if ((*iter2)->GetBoss().id == (*iter3)->GetGamerId())
-							{
-								isFind = true;
-								break;
-							}
-
-						if (!isFind)
-						{
-							gamerId = (*iter2)->GetBoss().id;
-							break;
-						}
-					}
+					gamerId = iter->gamerId;
 					break;
 				}
-			}
 
-			plr->GetPlayer()->SetGamerId(gamerId);
+			if (gamerId < 0)
+				LSL_LOG("pilot catalog has no unique identity left for an AI player");
+			if (gamerId >= 0)
+			{
+				usedPilotIds.insert(gamerId);
+				plr->GetPlayer()->SetGamerId(gamerId);
+			}
 			plr->CreateCar();
 		}
 

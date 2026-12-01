@@ -68,6 +68,7 @@ CMakeFiles/
 /backups/
 /release-backups/
 /referencias-locais/
+/References/
 /temp/
 /tmp/
 *.bak
@@ -116,3 +117,6 @@ __pycache__/
 # Additional local binaries and archives
 *.lib
 *.zip
+
+# Local QA screenshots
+/screenshot/

@@ -261,41 +261,62 @@ public:
 
 class GamersFrame: public MenuFrame, IGameUser
 {
-private:	
-	enum Label {mlInfo, mlName, mlBonus, cLabelEnd};
+private:
+	enum {cPilotCount = 9};
+	enum {cPreviousArrow, cNextArrow, cArrowEnd};
+	enum {cFeedbackPrevious, cFeedbackNext, cFeedbackConfirm, cFeedbackEnd};
+	enum Label {mlPlayer, mlBonus1Value, mlBonus1Name, mlBonus2Value, mlBonus2Name, mlBonus3Value, mlBonus3Name, cLabelEnd};
 private:
 	RaceMenu* _raceMenu;
-	int _planetIndex;
-	
+	int _pilotIndex;
+	D3DXVECTOR2 _pilotNameplateBaseline;
+	float _pilotNameplateLayoutScale;
+	bool _feedbackMouseOver[cFeedbackEnd];
+	float _feedbackIntensity[cFeedbackEnd];
+	float _arrowPressElapsed[cArrowEnd];
+	D3DXVECTOR2 _arrowBaseSize[cArrowEnd];
+	bool _confirmPending;
+	float _confirmElapsed;
+	int _confirmGamerId;
+
 	gui::Label* _labels[cLabelEnd];
+	gui::PlaneFon* _background;
+	gui::PlaneFon* _portraitBackground;
+	gui::PlaneFon* _portrait;
+	gui::ViewPort3d* _planetViewport;
+	gui::Plane3d* _planetSurface;
+	gui::PlaneFon* _pilotNameplate;
+	gui::PlaneFon* _playerLabel;
+	gui::PlaneFon* _selectHeroArtwork;
+	gui::PlaneFon* _arrowGlow[cArrowEnd];
+	gui::Dummy* _previousButton;
+	gui::Dummy* _nextButton;
+	gui::Dummy* _confirmButton;
+	gui::Dummy* _backButton;
+	gui::Dummy* _pilotFocus[cPilotCount];
 
-	gui::PlaneFon* _bottomPanel;
-	gui::PlaneFon* _space;
-	gui::PlaneFon* _photo;
-	gui::PlaneFon* _photoLight;
-	gui::Button* _leftArrow;
-	gui::Button* _rightArrow;
-	gui::Button* _nextArrow;
-
-	gui::ViewPort3d* _viewport;
-	gui::Mesh3d* _mesh3d;
-
-	void SelectPlanet(int value);
-	void PrevPlanet();
-	void NextPlanet();
-	int GetNextPlanetIndex(int sIndex);
-	int GetPrevPlanetIndex(int sIndex);
-protected:	
+	void SelectPilot(int value);
+	int GetNextPilotIndex(int sIndex);
+	void ConfirmPilot();
+	void CompletePilotConfirmation();
+	void StartArrowPress(int arrow);
+	void LayoutPilotNameplate();
+protected:
 	virtual void OnAdjustLayout(const D3DXVECTOR2& vpSize);
 	virtual void OnShow(bool value);
 	virtual void OnInvalidate();
 	virtual bool OnClick(gui::Widget* sender, const gui::MouseClick& mClick);
+	virtual bool OnMouseEnter(gui::Widget* sender, const gui::MouseMove& mMove);
+	virtual bool OnMouseOver(gui::Widget* sender, const gui::MouseMove& mMove);
+	virtual void OnMouseLeave(gui::Widget* sender, bool wasReset);
+	virtual void OnFocusChanged(gui::Widget* sender);
 public:
 	GamersFrame(Menu* menu, RaceMenu* raceMenu, gui::Widget* parent);
 	virtual ~GamersFrame();
 
 	void OnProcessEvent(unsigned id, EventData* data);
 	void OnProcessNetEvent(unsigned id, NetEventData* data);
+	void OnProgress(float deltaTime);
 };
 
 class AngarFrame: public MenuFrame, IGameUser

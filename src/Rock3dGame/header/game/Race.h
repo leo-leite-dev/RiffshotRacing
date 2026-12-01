@@ -353,6 +353,7 @@ public:
 		PlayerData(): id(-1), name(scNull), photo(0), maxPass(0) {}
 
 		int id;
+		std::string pilotId;
 		std::string name;
 		std::string bonus;
 		graph::Tex2DResource* photo;		
@@ -516,6 +517,7 @@ private:
 	Environment::Wheater _wheater;
 	bool _wheaterNightPass;
 	int _lapsCount;
+	unsigned _pilotCatalogVersion;
 
 	void LoadPlanets();
 	void LoadGamers();

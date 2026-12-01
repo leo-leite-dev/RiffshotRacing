@@ -1,6 +1,7 @@
 #include "stdafx.h"
 #include "game/Menu.h"
 
+#include "game/PilotCatalog.h"
 #include "game/RaceMenu2.h"
 #include "game/World.h"
 
@@ -12,6 +13,117 @@ namespace game
 
 namespace n
 {
+
+namespace
+{
+
+const char* const cPilotSelectionBackground = "..\\..\\..\\assets\\ui\\character-selection\\character-selection-background.png";
+const char* const cPlayerLabel = "..\\..\\..\\assets\\ui\\character-selection\\player-label-01.png";
+const char* const cPilotArrowLeftGlow = "..\\..\\..\\assets\\ui\\character-selection\\pilot-arrow-left-glow.png";
+const char* const cPilotArrowRightGlow = "..\\..\\..\\assets\\ui\\character-selection\\pilot-arrow-right-glow.png";
+const char* const cPilotNameplates = "..\\..\\..\\assets\\ui\\character-selection\\pilot-nameplates-corrected.png";
+const char* const cPilotSelectHero = "..\\..\\..\\assets\\ui\\character-selection\\select-hero.png";
+const char* const cPilotPortraitRoot = "..\\..\\..\\assets\\ui\\character-selection\\portraits\\";
+const char* const cPilotPortraitBackgroundRoot = "..\\..\\..\\assets\\ui\\character-selection\\backgrounds\\";
+const unsigned cPilotNameplateSheetWidth = 2172;
+const unsigned cPilotNameplateSheetHeight = 724;
+const float cPilotNameplateMaxWidth = 560.0f;
+const float cPilotNameplateMaxHeight = 70.0f;
+const float cPilotNameplateMaxSourceWidth = 647.0f;
+const float cPilotNameplateSourceHeight = 86.0f;
+// Per-artwork factors normalize the visible letter height to the DRAK MARÉ reference.
+const float cPilotNameplateVisibleHeightScale[9] = {
+	0.85f, 0.87f, 0.84f, 0.85f, 0.85f, 0.89f, 0.86f, 0.85f, 1.0f
+};
+
+struct PilotAtlasCrop
+{
+	unsigned x;
+	unsigned y;
+	unsigned width;
+	unsigned height;
+};
+
+// Alpha-trimmed name bounds from the normalized atlas; all visible labels share an 86px height.
+const PilotAtlasCrop cPilotNameplateCrops[9] = {
+	{60, 104, 604, 86}, {811, 104, 550, 86}, {1500, 104, 620, 86},
+	{38, 345, 647, 86}, {857, 345, 457, 86}, {1507, 345, 606, 86},
+	{45, 586, 633, 86}, {782, 586, 607, 86}, {1558, 586, 504, 86}
+};
+
+std::string PilotPlanetPath(const PilotProfile& pilot)
+{
+	if (pilot.originId == "voltaris")
+		return "..\\..\\..\\assets\\ui\\character-selection\\planets\\voltaris-globe.png";
+	return "..\\..\\..\\assets\\ui\\character-selection\\planets\\" + pilot.id + "-planet.png";
+}
+
+std::string PilotPortraitPath(const PilotProfile& pilot)
+{
+	return std::string(cPilotPortraitRoot) + pilot.id + ".png";
+}
+
+std::string PilotPortraitBackgroundPath(const PilotProfile& pilot)
+{
+	return std::string(cPilotPortraitBackgroundRoot) + pilot.id + ".png";
+}
+
+void SetAtlasCrop(gui::PlaneFon* plane, const PilotAtlasCrop& crop, unsigned sheetWidth, unsigned sheetHeight)
+{
+	graph::Sampler2d& sampler = plane->GetMaterial().GetSampler();
+	sampler.SetScale(D3DXVECTOR3(
+		static_cast<float>(crop.width) / sheetWidth,
+		static_cast<float>(crop.height) / sheetHeight, 1.0f));
+	sampler.SetOffset(Vec3Range(D3DXVECTOR3(
+		static_cast<float>(crop.x) / sheetWidth,
+		static_cast<float>(crop.y) / sheetHeight, 0.0f)));
+	sampler.SetFiltering(graph::Sampler2d::sfLinear);
+}
+
+void SetCenterCrop(gui::PlaneFon* plane, const D3DXVECTOR2& targetSize, float verticalBias)
+{
+	graph::Sampler2d& sampler = plane->GetMaterial().GetSampler();
+	const D3DXVECTOR2 sourceSize = sampler.GetSize();
+	if (sourceSize.x <= 0.0f || sourceSize.y <= 0.0f || targetSize.x <= 0.0f || targetSize.y <= 0.0f)
+		return;
+
+	const float sourceAspect = sourceSize.x / sourceSize.y;
+	const float targetAspect = targetSize.x / targetSize.y;
+	float scaleX = 1.0f;
+	float scaleY = 1.0f;
+	float offsetX = 0.0f;
+	float offsetY = 0.0f;
+	if (sourceAspect > targetAspect)
+	{
+		scaleX = targetAspect / sourceAspect;
+		offsetX = (1.0f - scaleX) / 2.0f;
+	}
+	else
+	{
+		scaleY = sourceAspect / targetAspect;
+		offsetY = (1.0f - scaleY) * lsl::ClampValue(verticalBias, 0.0f, 1.0f);
+	}
+
+	sampler.SetScale(D3DXVECTOR3(scaleX, scaleY, 1.0f));
+	sampler.SetOffset(Vec3Range(D3DXVECTOR3(offsetX, offsetY, 0.0f)));
+	sampler.SetFiltering(graph::Sampler2d::sfLinear);
+}
+
+D3DXVECTOR2 SelectionGuiPosition(float scale, float offsetX, float offsetY, float x, float y)
+{
+	return D3DXVECTOR2(offsetX + x * scale, offsetY + y * scale);
+}
+
+int PilotCatalogIndexByGamerId(int gamerId)
+{
+	const std::vector<PilotProfile>& pilots = GetPilotCatalog();
+	for (size_t i = 0; i < pilots.size(); ++i)
+		if (pilots[i].gamerId == gamerId)
+			return static_cast<int>(i);
+	return -1;
+}
+
+}
 
 CarFrame::CarFrame(Menu* menu, RaceMenu* raceMenu, gui::Widget* parent): MenuFrame(menu, parent), _raceMenu(raceMenu), _car(NULL), _carMapObj(NULL), _camStyle(cCamStyleEnd)
 {
@@ -2084,228 +2196,519 @@ void WorkshopFrame::OnProcessEvent(unsigned id, EventData* data)
 
 
 
-GamersFrame::GamersFrame(Menu* menu, RaceMenu* raceMenu, gui::Widget* parent): MenuFrame(menu, parent), _raceMenu(raceMenu), _planetIndex(-1)
+GamersFrame::GamersFrame(Menu* menu, RaceMenu* raceMenu, gui::Widget* parent):
+	MenuFrame(menu, parent), _raceMenu(raceMenu), _pilotIndex(-1),
+	_pilotNameplateBaseline(NullVec2), _pilotNameplateLayoutScale(1.0f),
+	_confirmPending(false), _confirmElapsed(0.0f), _confirmGamerId(-1),
+	_background(NULL), _portraitBackground(NULL), _portrait(NULL), _planetViewport(NULL), _planetSurface(NULL), _pilotNameplate(NULL),
+	_playerLabel(NULL), _selectHeroArtwork(NULL), _previousButton(NULL), _nextButton(NULL),
+	_confirmButton(NULL), _backButton(NULL)
 {
-	const D3DXCOLOR color2 = D3DXCOLOR(214.0f, 214.0f, 214.0f, 255.0f)/255.0f;	
+	ZeroMemory(_labels, sizeof(_labels));
+	ZeroMemory(_pilotFocus, sizeof(_pilotFocus));
+	ZeroMemory(_feedbackMouseOver, sizeof(_feedbackMouseOver));
+	ZeroMemory(_feedbackIntensity, sizeof(_feedbackIntensity));
+	ZeroMemory(_arrowGlow, sizeof(_arrowGlow));
+	_arrowPressElapsed[cPreviousArrow] = -1.0f;
+	_arrowPressElapsed[cNextArrow] = -1.0f;
 
-	StringValue strLabels[cLabelEnd] = {svNull, svNull, svNull};
-	std::string fontLabels[cLabelEnd] = {"VerySmall", "Header", "Item"};
-	gui::Text::HorAlign horLabels[cLabelEnd] = {gui::Text::haLeft, gui::Text::haCenter, gui::Text::haCenter};
-	gui::Text::VertAlign vertLabels[cLabelEnd] = {gui::Text::vaTop, gui::Text::vaCenter, gui::Text::vaCenter};
-	D3DXCOLOR colorLabels[cLabelEnd] = {color2, clrWhite, color2};
+	_background = menu->CreatePlane(root(), NULL, cPilotSelectionBackground,
+		false, IdentityVec2, gui::Material::bmOpaque);
+	_arrowGlow[cPreviousArrow] = menu->CreatePlane(root(), NULL, cPilotArrowLeftGlow,
+		false, IdentityVec2, gui::Material::bmAdditive);
+	_arrowGlow[cNextArrow] = menu->CreatePlane(root(), NULL, cPilotArrowRightGlow,
+		false, IdentityVec2, gui::Material::bmAdditive);
+	_arrowGlow[cPreviousArrow]->GetMaterial().SetAlpha(0.0f);
+	_arrowGlow[cNextArrow]->GetMaterial().SetAlpha(0.0f);
+	_portraitBackground = menu->CreatePlane(root(), NULL, "", false, IdentityVec2, gui::Material::bmTransparency);
+	_portrait = menu->CreatePlane(root(), NULL, "", false, IdentityVec2, gui::Material::bmTransparency);
+	_planetViewport = menu->CreateViewPort3d(root(), NULL, "", gui::ViewPort3d::msStatic, false, false);
+	_planetSurface = menu->CreatePlane3d(_planetViewport, "", D3DXVECTOR2(220.0f, 200.0f));
+	_pilotNameplate = menu->CreatePlane(root(), NULL, cPilotNameplates,
+		false, IdentityVec2, gui::Material::bmTransparency);
+	_playerLabel = menu->CreatePlane(root(), NULL, cPlayerLabel,
+		false, IdentityVec2, gui::Material::bmTransparency);
+	_selectHeroArtwork = menu->CreatePlane(root(), NULL, cPilotSelectHero,
+		false, IdentityVec2, gui::Material::bmTransparency);
+	_portraitBackground->GetMaterial().GetSampler().SetFiltering(graph::Sampler2d::sfLinear);
+	_portrait->GetMaterial().GetSampler().SetFiltering(graph::Sampler2d::sfLinear);
+	_pilotNameplate->GetMaterial().GetSampler().SetFiltering(graph::Sampler2d::sfLinear);
+	_selectHeroArtwork->GetMaterial().GetSampler().SetFiltering(graph::Sampler2d::sfLinear);
 
-	_space = menu->CreatePlane(root(), this, "GUI\\space1.dds", true);
-	_space->SetAnchor(gui::Widget::waCenter);
-
-	_viewport = menu->CreateViewPort3d(root(), NULL, "", gui::ViewPort3d::msAnim, false);	
-	D3DXQUATERNION quat;
-	D3DXQuaternionRotationAxis(&quat, &ZVector, D3DX_PI/24.0f);
-	_viewport->SetRot3dSpeed(quat);
-	D3DXQuaternionRotationAxis(&quat, &XVector, D3DX_PI/2.0f);
-	_viewport->GetBox()->SetRot(quat);
-
-	_mesh3d = menu->CreateMesh3d(_viewport, NULL, NULL);
-	_mesh3d->GetMaterial()->GetSampler().SetFiltering(graph::BaseSampler::sfAnisotropic);
-
-	_bottomPanel = menu->CreatePlane(root(), this, "GUI\\bottomPanel4.png", true, IdentityVec2, gui::Material::bmTransparency);
-	_bottomPanel->SetAnchor(gui::Widget::waBottom);
-	_bottomPanel->SetAlign(gui::Widget::waBottom);	
-
-	_photo = menu->CreatePlane(_bottomPanel, this, "", true, IdentityVec2, gui::Material::bmTransparency);
-	_photo->SetAlign(gui::Widget::waBottom);
-	_photo->GetMaterial().GetSampler().SetFiltering(graph::Sampler2d::sfLinear);
-
-	_photoLight = menu->CreatePlane(_bottomPanel, this, "GUI\\wndLight4.png", true, IdentityVec2, gui::Material::bmTransparency);	
-
-	_leftArrow = _raceMenu->CreateArrow(root(), this);
-	_leftArrow->SetAlign(gui::Widget::waRight);
-	_leftArrow->SetRot(0);
-
-	_rightArrow = _raceMenu->CreateArrow(root(), this);
-	_rightArrow->SetAlign(gui::Widget::waRight);
-	_rightArrow->SetRot(D3DX_PI);		
-
-	_nextArrow = _raceMenu->CreateArrow2(_bottomPanel, this);
-	_nextArrow->SetAlign(gui::Widget::waLeft);
-
-	gui::Widget* labelsParent[cLabelEnd] = {_bottomPanel, _bottomPanel, _bottomPanel};
-	for (int i = 0; i < cLabelEnd; ++i)	
-		_labels[i] = menu->CreateLabel(strLabels[i], labelsParent[i], fontLabels[i], NullVec2, horLabels[i], vertLabels[i], colorLabels[i]);	
-	_labels[mlInfo]->SetWordWrap(true);
+	_labels[mlPlayer] = menu->CreateLabel("", root(), "Header", NullVec2,
+		gui::Text::haCenter, gui::Text::vaCenter, clrWhite);
+	_playerLabel->GetMaterial().GetSampler().SetFiltering(graph::Sampler2d::sfLinear);
+	_labels[mlBonus1Value] = menu->CreateLabel("", root(), "Header", NullVec2,
+		gui::Text::haCenter, gui::Text::vaCenter, D3DXCOLOR(0xffffff32));
+	_labels[mlBonus1Name] = menu->CreateLabel("", root(), "Item", NullVec2,
+		gui::Text::haCenter, gui::Text::vaCenter, clrWhite);
+	_labels[mlBonus2Value] = menu->CreateLabel("", root(), "Header", NullVec2,
+		gui::Text::haCenter, gui::Text::vaCenter, D3DXCOLOR(0xffffff32));
+	_labels[mlBonus2Name] = menu->CreateLabel("", root(), "Item", NullVec2,
+		gui::Text::haCenter, gui::Text::vaCenter, clrWhite);
+	_labels[mlBonus3Value] = menu->CreateLabel("", root(), "Header", NullVec2,
+		gui::Text::haCenter, gui::Text::vaCenter, D3DXCOLOR(0xffffff32));
+	_labels[mlBonus3Name] = menu->CreateLabel("", root(), "Item", NullVec2,
+		gui::Text::haCenter, gui::Text::vaCenter, clrWhite);
+	_previousButton = menu->CreateDummy(root(), this);
+	_nextButton = menu->CreateDummy(root(), this);
+	_confirmButton = menu->CreateDummy(root(), this);
+	_backButton = menu->CreateDummy(root(), this);
+	for (int i = 0; i < cPilotCount; ++i)
+	{
+		_pilotFocus[i] = menu->CreateDummy(root(), this);
+		_pilotFocus[i]->SetPos(D3DXVECTOR2(-1000.0f, -1000.0f));
+		_pilotFocus[i]->SetSize(D3DXVECTOR2(1.0f, 1.0f));
+	}
+	_backButton->SetPos(D3DXVECTOR2(-1000.0f, -1000.0f));
+	_backButton->SetSize(D3DXVECTOR2(1.0f, 1.0f));
 }
 
 GamersFrame::~GamersFrame()
 {
 	menu()->UnregUser(this);
-	menu()->UnregNavElements(_nextArrow);
+	menu()->UnregNavElements(_pilotFocus[0]);
 
-	menu()->ReleaseWidget(_viewport);
-	menu()->ReleaseWidget(_leftArrow);
-	menu()->ReleaseWidget(_rightArrow);
-
+	menu()->ReleaseWidget(_background);
+	menu()->ReleaseWidget(_portraitBackground);
+	menu()->ReleaseWidget(_portrait);
+	menu()->ReleaseWidget(_planetViewport);
+	menu()->ReleaseWidget(_pilotNameplate);
+	menu()->ReleaseWidget(_playerLabel);
+	menu()->ReleaseWidget(_selectHeroArtwork);
+	for (int i = 0; i < cArrowEnd; ++i)
+		menu()->ReleaseWidget(_arrowGlow[i]);
+	menu()->ReleaseWidget(_previousButton);
+	menu()->ReleaseWidget(_nextButton);
+	menu()->ReleaseWidget(_confirmButton);
+	menu()->ReleaseWidget(_backButton);
+	for (int i = 0; i < cPilotCount; ++i)
+		menu()->ReleaseWidget(_pilotFocus[i]);
 	for (int i = 0; i < cLabelEnd; ++i)
 		menu()->ReleaseWidget(_labels[i]);
-
-	menu()->ReleaseWidget(_bottomPanel);
-	menu()->ReleaseWidget(_space);
 }
 
-void GamersFrame::SelectPlanet(int value)
+void GamersFrame::SelectPilot(int value)
 {
-	if (_planetIndex != value)
+	const std::vector<PilotProfile>& pilots = GetPilotCatalog();
+	if (value < 0 || value >= static_cast<int>(pilots.size()))
+		return;
+	const int gamerId = pilots[value].gamerId;
+	if (!tournament().GetGamer(gamerId))
+		return;
+	if (menu()->IsNetGame() && !net()->player()->CheckGamerId(gamerId))
+		return;
+	if (_pilotIndex != value)
 	{
-		_planetIndex = value;
+		_pilotIndex = value;
 		Invalidate();
 	}
+	_pilotFocus[value]->SetFocused(true);
 }
 
-void GamersFrame::PrevPlanet()
+int GamersFrame::GetNextPilotIndex(int sIndex)
 {
-	SelectPlanet(GetPrevPlanetIndex(_planetIndex));
-}
-
-void GamersFrame::NextPlanet()
-{
-	SelectPlanet(GetNextPlanetIndex(_planetIndex));
-}
-
-int GamersFrame::GetNextPlanetIndex(int sIndex)
-{
-	for (int i = sIndex + 1; i < (int)tournament().GetGamers().size(); ++i)
+	const std::vector<PilotProfile>& pilots = GetPilotCatalog();
+	const int count = static_cast<int>(pilots.size());
+	if (count == 0)
+		return -1;
+	for (int step = 1; step <= count; ++step)
 	{
-		int gamerId = tournament().GetGamers()[i]->GetId();
-
-		if (achievment().CheckGamerId(gamerId) && !(menu()->IsNetGame() && !net()->player()->CheckGamerId(gamerId)))
-			return i;
+		const int index = (sIndex + step + count) % count;
+		const int gamerId = pilots[index].gamerId;
+		if (tournament().GetGamer(gamerId) &&
+			(!menu()->IsNetGame() || net()->player()->CheckGamerId(gamerId)))
+			return index;
 	}
-
-	return -1;
-}
-
-int GamersFrame::GetPrevPlanetIndex(int sIndex)
-{
-	for (int i = sIndex - 1; i >= 0; --i)
-	{
-		int gamerId = tournament().GetGamers()[i]->GetId();
-
-		if (achievment().CheckGamerId(gamerId) && !(menu()->IsNetGame() && !net()->player()->CheckGamerId(gamerId)))
-			return i;
-	}
-
 	return -1;
 }
 
 void GamersFrame::OnAdjustLayout(const D3DXVECTOR2& vpSize)
 {
-	float planetRadius = (vpSize.y - _bottomPanel->GetSize().y)/2;
-	D3DXVECTOR2 planetPos = D3DXVECTOR2(vpSize.x/2 - 25.0f, planetRadius);
+	const float scale = std::min(vpSize.x / 1672.0f, vpSize.y / 941.0f);
+	const float offsetX = (vpSize.x - 1672.0f * scale) / 2.0f;
+	const float offsetY = (vpSize.y - 941.0f * scale) / 2.0f;
+	_background->SetPos(vpSize / 2.0f);
+	_background->SetSize(D3DXVECTOR2(1672.0f * scale, 941.0f * scale));
+	_planetViewport->SetPos(SelectionGuiPosition(scale, offsetX, offsetY, 949.0f, 132.0f));
+	_planetViewport->SetSize(D3DXVECTOR2(220.0f * scale, 200.0f * scale));
+	_planetSurface->SetSize(D3DXVECTOR2(220.0f * scale, 200.0f * scale));
+	_portraitBackground->SetPos(SelectionGuiPosition(scale, offsetX, offsetY, 218.0f, 614.0f));
+	_portraitBackground->SetSize(D3DXVECTOR2(360.0f * scale, 286.0f * scale));
+	_portrait->SetPos(_portraitBackground->GetPos());
+	_portrait->SetSize(_portraitBackground->GetSize());
+	_pilotNameplateBaseline = SelectionGuiPosition(scale, offsetX, offsetY, 759.0f, 589.0f);
+	_pilotNameplateLayoutScale = scale;
+	LayoutPilotNameplate();
+	_selectHeroArtwork->SetPos(SelectionGuiPosition(scale, offsetX, offsetY, 597.0f, 851.0f));
+	_selectHeroArtwork->SetSize(D3DXVECTOR2(603.5f * scale, 201.45f * scale));
 
-	menu()->StretchImage(_space->GetMaterial(), vpSize, true, true);
+	_labels[mlPlayer]->SetPos(SelectionGuiPosition(scale, offsetX, offsetY, 759.0f, 485.0f));
+	_labels[mlPlayer]->SetSize(D3DXVECTOR2(360.0f * scale, 52.0f * scale));
+	_playerLabel->SetPos(SelectionGuiPosition(scale, offsetX, offsetY, 759.0f, 485.0f));
+	_playerLabel->SetSize(D3DXVECTOR2(327.25f * scale, 89.25f * scale));
+	_labels[mlBonus1Value]->SetPos(SelectionGuiPosition(scale, offsetX, offsetY, 520.0f, 617.0f));
+	_labels[mlBonus1Value]->SetSize(D3DXVECTOR2(125.0f * scale, 42.0f * scale));
+	_labels[mlBonus1Name]->SetPos(SelectionGuiPosition(scale, offsetX, offsetY, 833.0f, 617.0f));
+	_labels[mlBonus1Name]->SetSize(D3DXVECTOR2(500.0f * scale, 42.0f * scale));
+	_labels[mlBonus2Value]->SetPos(SelectionGuiPosition(scale, offsetX, offsetY, 520.0f, 668.0f));
+	_labels[mlBonus2Value]->SetSize(D3DXVECTOR2(125.0f * scale, 42.0f * scale));
+	_labels[mlBonus2Name]->SetPos(SelectionGuiPosition(scale, offsetX, offsetY, 833.0f, 668.0f));
+	_labels[mlBonus2Name]->SetSize(D3DXVECTOR2(500.0f * scale, 42.0f * scale));
+	_labels[mlBonus3Value]->SetPos(SelectionGuiPosition(scale, offsetX, offsetY, 520.0f, 719.0f));
+	_labels[mlBonus3Value]->SetSize(D3DXVECTOR2(125.0f * scale, 42.0f * scale));
+	_labels[mlBonus3Name]->SetPos(SelectionGuiPosition(scale, offsetX, offsetY, 833.0f, 719.0f));
+	_labels[mlBonus3Name]->SetSize(D3DXVECTOR2(500.0f * scale, 42.0f * scale));
 
-	_photo->SetPos(D3DXVECTOR2(-30.0f, -18.0f));
-	_photoLight->SetPos(D3DXVECTOR2(-30.0f, -100.0f));
-
-	_leftArrow->SetPos(D3DXVECTOR2(planetPos.x - planetRadius - 40.0f + 3.0f, planetPos.y));
-	_rightArrow->SetPos(D3DXVECTOR2(planetPos.x + planetRadius + 40.0f + 3.0f, planetPos.y));
-	_nextArrow->SetPos(D3DXVECTOR2(400.0f, -100.0f));
-
-	_viewport->SetPos(planetPos);
-	planetRadius = std::min(planetRadius, 300.0f);
-	_viewport->SetSize(planetRadius * 3.1f, planetRadius * 3.1f);
-
-	_labels[mlName]->SetPos(D3DXVECTOR2(-25.0f, -_bottomPanel->GetSize().y + 23.0f));
-	_labels[mlBonus]->SetPos(D3DXVECTOR2(245.0f, -105.0f));
-
-	_labels[mlInfo]->SetPos(D3DXVECTOR2(-390.0f, -100.0f));
-	_labels[mlInfo]->SetSize(D3DXVECTOR2(475.0f, 160.0f));
+	_previousButton->SetPos(SelectionGuiPosition(scale, offsetX, offsetY, 130.0f, 848.0f));
+	_previousButton->SetSize(D3DXVECTOR2(150.0f * scale, 100.0f * scale));
+	_arrowGlow[cPreviousArrow]->SetPos(_previousButton->GetPos());
+	_arrowBaseSize[cPreviousArrow] = _previousButton->GetSize();
+	_arrowGlow[cPreviousArrow]->SetSize(_arrowBaseSize[cPreviousArrow]);
+	_nextButton->SetPos(SelectionGuiPosition(scale, offsetX, offsetY, 1053.0f, 848.0f));
+	_nextButton->SetSize(D3DXVECTOR2(155.0f * scale, 100.0f * scale));
+	_arrowGlow[cNextArrow]->SetPos(_nextButton->GetPos());
+	_arrowBaseSize[cNextArrow] = _nextButton->GetSize();
+	_arrowGlow[cNextArrow]->SetSize(_arrowBaseSize[cNextArrow]);
+	_confirmButton->SetPos(SelectionGuiPosition(scale, offsetX, offsetY, 596.0f, 849.0f));
+	_confirmButton->SetSize(D3DXVECTOR2(665.0f * scale, 92.0f * scale));
+	_backButton->SetPos(D3DXVECTOR2(-1000.0f, -1000.0f));
+	_backButton->SetSize(D3DXVECTOR2(1.0f, 1.0f));
+	for (int i = 0; i < cPilotCount; ++i)
+	{
+		_pilotFocus[i]->SetPos(D3DXVECTOR2(-1000.0f, -1000.0f));
+		_pilotFocus[i]->SetSize(D3DXVECTOR2(1.0f, 1.0f));
+	}
 }
 
 void GamersFrame::OnShow(bool value)
 {
 	if (value)
 	{
+		_confirmPending = false;
+		_confirmElapsed = 0.0f;
+		_confirmGamerId = -1;
+		ZeroMemory(_feedbackMouseOver, sizeof(_feedbackMouseOver));
+		ZeroMemory(_feedbackIntensity, sizeof(_feedbackIntensity));
+		_selectHeroArtwork->GetMaterial().SetColor(clrWhite);
+		_arrowPressElapsed[cPreviousArrow] = -1.0f;
+		_arrowPressElapsed[cNextArrow] = -1.0f;
+		for (int i = 0; i < cArrowEnd; ++i)
+		{
+			_arrowGlow[i]->GetMaterial().SetColor(clrWhite);
+			_arrowGlow[i]->GetMaterial().SetAlpha(0.0f);
+			_arrowGlow[i]->SetSize(_arrowBaseSize[i]);
+		}
 		menu()->RegUser(this);
+		Planet* current = tournament().GetGamer(player()->GetGamerId());
+		const PilotProfile* currentPilot = current ? FindPilotByGamerId(current->GetId()) : NULL;
+		if (currentPilot && (!menu()->IsNetGame() || net()->player()->CheckGamerId(currentPilot->gamerId)))
+			_pilotIndex = PilotCatalogIndexByGamerId(currentPilot->gamerId);
+		else
+			_pilotIndex = GetNextPilotIndex(-1);
 
-		Planet* planet = tournament().GetGamer(player()->GetGamerId());
-		_planetIndex = planet ? planet->GetIndex() : GetNextPlanetIndex(-1);
+		if (_pilotIndex < 0)
+			_pilotIndex = 0;
+
+		Menu::NavElement elements[cPilotCount + 4];
+		for (int i = 0; i < cPilotCount; ++i)
+		{
+			const int previous = (i + cPilotCount - 1) % cPilotCount;
+			const int next = (i + 1) % cPilotCount;
+			elements[i] = Menu::NavElement{_pilotFocus[i],
+				{_pilotFocus[previous], _pilotFocus[next], _pilotFocus[previous], _pilotFocus[next]},
+				{cVirtualKeyEnd, cVirtualKeyEnd}};
+		}
+		elements[cPilotCount] = Menu::NavElement{_previousButton,
+			{_previousButton, _nextButton, _pilotFocus[_pilotIndex], _confirmButton},
+			{vkShoulderLeft, cVirtualKeyEnd}};
+		elements[cPilotCount + 1] = Menu::NavElement{_nextButton,
+			{_previousButton, _nextButton, _pilotFocus[_pilotIndex], _confirmButton},
+			{vkShoulderRight, cVirtualKeyEnd}};
+		elements[cPilotCount + 2] = Menu::NavElement{_confirmButton,
+			{_previousButton, _nextButton, _pilotFocus[_pilotIndex], _backButton},
+			{cVirtualKeyEnd, cVirtualKeyEnd}};
+		elements[cPilotCount + 3] = Menu::NavElement{_backButton,
+			{_previousButton, _nextButton, _pilotFocus[_pilotIndex], _confirmButton},
+			{vkBack, cVirtualKeyEnd}};
+		menu()->SetNavElements(_pilotFocus[_pilotIndex], true, elements, ARRAY_LENGTH(elements));
+		_pilotFocus[_pilotIndex]->SetFocused(true);
+		Invalidate();
 	}
 	else
 	{
 		menu()->UnregUser(this);
+		menu()->UnregNavElements(_pilotFocus[0]);
 	}
-
-	Menu::NavElement elements[] = {
-		{_nextArrow, {NULL, NULL, _rightArrow, _rightArrow}, {cVirtualKeyEnd, cVirtualKeyEnd}},
-		{_rightArrow, {_leftArrow, _leftArrow, _nextArrow, _nextArrow}, {vkShoulderRight, cVirtualKeyEnd}},
-		{_leftArrow, {_rightArrow, _rightArrow, _nextArrow, _nextArrow}, {vkShoulderLeft, cVirtualKeyEnd}}
-	};
-
-	menu()->SetNavElements(_nextArrow, value, elements, ARRAY_LENGTH(elements));
 }
 
 void GamersFrame::OnInvalidate()
 {
-	Planet* planet = tournament().GetGamers()[_planetIndex];
+	const std::vector<PilotProfile>& pilots = GetPilotCatalog();
+	if (_pilotIndex < 0 || _pilotIndex >= static_cast<int>(pilots.size()))
+		return;
 
-	_mesh3d->SetMesh(planet->GetMesh());
-	_mesh3d->GetMaterial()->GetSampler().SetTex(planet->GetTexture());
+	const PilotProfile* pilot = &pilots[_pilotIndex];
+	if (!tournament().GetGamer(pilot->gamerId))
+	{
+		LSL_LOG(lsl::StrFmt("pilot presentation missing for gamerId=%d", pilot->gamerId));
+		return;
+	}
 
-	_photo->GetMaterial().GetSampler().SetTex(planet->GetBoss().photo);
-	_photo->SetSize(menu()->StretchImage(_photo->GetMaterial(), D3DXVECTOR2(190.0f, 190.0f), true, false, true, false));
+	LayoutPilotNameplate();
+	_portraitBackground->GetMaterial().GetSampler().SetTex(GetTexture(PilotPortraitBackgroundPath(*pilot)));
+	_portrait->GetMaterial().GetSampler().SetTex(GetTexture(PilotPortraitPath(*pilot)));
+	SetCenterCrop(_portraitBackground, _portraitBackground->GetSize(), 0.5f);
+	SetCenterCrop(_portrait, _portrait->GetSize(), 0.0f);
+	_planetSurface->GetOrCreateMaterial()->GetSampler().SetTex(GetTexture(PilotPlanetPath(*pilot)));
+	_labels[mlPlayer]->SetText("");
+	const Label bonusValueLabels[] = {mlBonus1Value, mlBonus2Value, mlBonus3Value};
+	const Label bonusNameLabels[] = {mlBonus1Name, mlBonus2Name, mlBonus3Name};
+	for (unsigned i = 0; i < ARRAY_LENGTH(bonusValueLabels); ++i)
+	{
+		if (i < pilot->bonuses.size())
+		{
+			const PilotBonus& bonus = pilot->bonuses[i];
+			_labels[bonusValueLabels[i]]->SetText(lsl::StrFmt("+%d", bonus.value));
+			_labels[bonusNameLabels[i]]->SetText(GetPilotBonusLabel(bonus.type));
+		}
+		else
+		{
+			_labels[bonusValueLabels[i]]->SetText("");
+			_labels[bonusNameLabels[i]]->SetText("");
+		}
+	}
+}
 
-	_leftArrow->SetVisible(GetPrevPlanetIndex(_planetIndex) != -1);
-	_rightArrow->SetVisible(GetNextPlanetIndex(_planetIndex) != -1);
+void GamersFrame::LayoutPilotNameplate()
+{
+	if (_pilotIndex < 0 || _pilotIndex >= cPilotCount)
+		return;
 
-	_labels[mlName]->SetText(GetString(planet->GetName()));
-	_labels[mlInfo]->SetText(GetString(planet->GetInfo()));
-	_labels[mlBonus]->SetText(GetString(planet->GetBoss().bonus));
+	const PilotAtlasCrop& crop = cPilotNameplateCrops[_pilotIndex];
+	SetAtlasCrop(_pilotNameplate, crop, cPilotNameplateSheetWidth, cPilotNameplateSheetHeight);
+	const float widthScale = cPilotNameplateMaxWidth / cPilotNameplateMaxSourceWidth;
+	const float heightScale = cPilotNameplateMaxHeight / cPilotNameplateSourceHeight;
+	const float scale = _pilotNameplateLayoutScale * std::min(widthScale, heightScale) * cPilotNameplateVisibleHeightScale[_pilotIndex];
+	const D3DXVECTOR2 size(crop.width * scale, crop.height * scale);
+	_pilotNameplate->SetSize(size);
+	_pilotNameplate->SetPos(D3DXVECTOR2(_pilotNameplateBaseline.x, _pilotNameplateBaseline.y - size.y / 2.0f));
 }
 
 bool GamersFrame::OnClick(gui::Widget* sender, const gui::MouseClick& mClick)
 {
-	if (sender == _nextArrow)
+	if (_confirmPending)
+		return true;
+
+	for (int i = 0; i < cPilotCount; ++i)
+		if (sender == _pilotFocus[i])
+		{
+			ConfirmPilot();
+			return true;
+		}
+	if (sender == _previousButton)
 	{
-		Planet* planet = tournament().GetGamers()[_planetIndex];		
-
-		if (menu()->IsNetGame())
-		{
-			menu()->ShowMessageLoading();
-			menu()->SetGamerId(planet->GetId());
-		}
-		else
-		{
-			menu()->SetGamerId(planet->GetId());
-
-#ifndef _DEBUG
-			if (menu()->IsCampaign() && !menu()->GetDisableVideo())
-			{
-				const Language* lang = menu()->GetLanguageParam();
-				if (lang && lang->charset == lcRussian)
-					menu()->PlayMovie("Data\\Video\\intaria.avi");
-				else
-					menu()->PlayMovie("Data\\Video\\intaria_eng.avi");
-			}
-			else
-#endif			
-				_raceMenu->SetState(RaceMenu::msGarage);
-		}
-
+		StartArrowPress(cPreviousArrow);
+		SelectPilot((_pilotIndex + cPilotCount - 1) % cPilotCount);
 		return true;
 	}
-
-	if (sender == _leftArrow)
+	if (sender == _nextButton)
 	{
-		PrevPlanet();
+		StartArrowPress(cNextArrow);
+		SelectPilot((_pilotIndex + 1) % cPilotCount);
 		return true;
 	}
-
-	if (sender == _rightArrow)
+	if (sender == _confirmButton)
 	{
-		NextPlanet();
+		ConfirmPilot();
+		return true;
+	}
+	if (sender == _backButton)
+	{
+		menu()->ExitMatch();
 		return true;
 	}
 
 	return false;
+}
+
+bool GamersFrame::OnMouseEnter(gui::Widget* sender, const gui::MouseMove& mMove)
+{
+	if (sender == _previousButton)
+		_feedbackMouseOver[cFeedbackPrevious] = true;
+	else if (sender == _nextButton)
+		_feedbackMouseOver[cFeedbackNext] = true;
+	else if (sender == _confirmButton)
+	{
+		_feedbackMouseOver[cFeedbackConfirm] = true;
+		LSL_LOG("pilot feedback hover confirm");
+	}
+	return false;
+}
+
+bool GamersFrame::OnMouseOver(gui::Widget* sender, const gui::MouseMove& mMove)
+{
+	if (sender == _previousButton)
+		_feedbackMouseOver[cFeedbackPrevious] = true;
+	else if (sender == _nextButton)
+		_feedbackMouseOver[cFeedbackNext] = true;
+	else if (sender == _confirmButton)
+		_feedbackMouseOver[cFeedbackConfirm] = true;
+	if (sender == _confirmButton)
+		LSL_LOG("pilot feedback mouse over confirm");
+	return false;
+}
+
+void GamersFrame::OnMouseLeave(gui::Widget* sender, bool wasReset)
+{
+	if (sender == _previousButton)
+		_feedbackMouseOver[cFeedbackPrevious] = false;
+	else if (sender == _nextButton)
+		_feedbackMouseOver[cFeedbackNext] = false;
+	else if (sender == _confirmButton)
+		_feedbackMouseOver[cFeedbackConfirm] = false;
+}
+
+void GamersFrame::OnFocusChanged(gui::Widget* sender)
+{
+	if (_confirmPending || !sender->IsFocused())
+		return;
+	for (int i = 0; i < cPilotCount; ++i)
+		if (sender == _pilotFocus[i])
+		{
+			if (_pilotIndex >= 0 && i != _pilotIndex)
+			{
+				if (i == (_pilotIndex + 1) % cPilotCount)
+					StartArrowPress(cNextArrow);
+				else if (i == (_pilotIndex + cPilotCount - 1) % cPilotCount)
+					StartArrowPress(cPreviousArrow);
+			}
+			SelectPilot(i);
+			return;
+		}
+}
+
+void GamersFrame::ConfirmPilot()
+{
+	if (_confirmPending)
+		return;
+
+	const std::vector<PilotProfile>& pilots = GetPilotCatalog();
+	if (_pilotIndex < 0 || _pilotIndex >= static_cast<int>(pilots.size()))
+		return;
+
+	const int gamerId = pilots[_pilotIndex].gamerId;
+	if (!tournament().GetGamer(gamerId))
+		return;
+
+	_confirmPending = true;
+	_confirmElapsed = 0.0f;
+	_confirmGamerId = gamerId;
+}
+
+void GamersFrame::CompletePilotConfirmation()
+{
+	const int gamerId = _confirmGamerId;
+	if (gamerId < 0 || !tournament().GetGamer(gamerId))
+	{
+		_confirmPending = false;
+		_confirmElapsed = 0.0f;
+		_confirmGamerId = -1;
+		return;
+	}
+
+	if (menu()->IsNetGame())
+	{
+		menu()->ShowMessageLoading();
+		menu()->SetGamerId(gamerId);
+		return;
+	}
+
+	menu()->SetGamerId(gamerId);
+#ifndef _DEBUG
+	if (menu()->IsCampaign() && !menu()->GetDisableVideo())
+	{
+		const Language* lang = menu()->GetLanguageParam();
+		if (lang && lang->charset == lcRussian)
+			menu()->PlayMovie("Data\\Video\\intaria.avi");
+		else
+			menu()->PlayMovie("Data\\Video\\intaria_eng.avi");
+	}
+	else
+#endif
+		_raceMenu->SetState(RaceMenu::msGarage);
+}
+
+void GamersFrame::StartArrowPress(int arrow)
+{
+	if (arrow >= 0 && arrow < cArrowEnd)
+		_arrowPressElapsed[arrow] = 0.0f;
+}
+
+void GamersFrame::OnProgress(float deltaTime)
+{
+	if (!visible())
+		return;
+
+	const float intensityStep = std::min(deltaTime * 9.0f, 1.0f);
+	for (int i = 0; i < cFeedbackEnd; ++i)
+	{
+		gui::Dummy* target = i == cFeedbackPrevious ? _previousButton :
+			i == cFeedbackNext ? _nextButton : _confirmButton;
+		const float targetIntensity = (_feedbackMouseOver[i] || target->IsFocused()) ? 1.0f : 0.0f;
+		_feedbackIntensity[i] += (targetIntensity - _feedbackIntensity[i]) * intensityStep;
+	}
+
+	float confirmationFlash = 0.0f;
+	if (_confirmPending && _confirmElapsed >= 0.0f)
+	{
+		if ((_confirmElapsed < 0.09f) || (_confirmElapsed >= 0.18f && _confirmElapsed < 0.27f))
+			confirmationFlash = 1.0f;
+		_confirmElapsed += deltaTime;
+		if (_confirmElapsed >= 0.6f)
+		{
+			_confirmElapsed = -1.0f;
+			CompletePilotConfirmation();
+		}
+	}
+
+	const float heroBrightness = 1.0f + 0.28f * _feedbackIntensity[cFeedbackConfirm] + 0.75f * confirmationFlash;
+	_selectHeroArtwork->GetMaterial().SetColor(D3DXCOLOR(heroBrightness, heroBrightness, heroBrightness, 1.0f));
+
+	for (int i = 0; i < cArrowEnd; ++i)
+	{
+		float pressGlow = 0.0f;
+		float pressScale = 1.0f;
+		if (_arrowPressElapsed[i] >= 0.0f)
+		{
+			const float elapsed = _arrowPressElapsed[i];
+			if (elapsed < 0.055f)
+			{
+				pressGlow = 1.0f;
+				pressScale = 0.93f;
+			}
+			else if (elapsed < 0.2f)
+			{
+				const float release = (elapsed - 0.055f) / 0.145f;
+				pressGlow = 1.0f - release;
+				pressScale = 0.93f + 0.07f * release;
+			}
+			else
+				_arrowPressElapsed[i] = -1.0f;
+			if (_arrowPressElapsed[i] >= 0.0f)
+				_arrowPressElapsed[i] += deltaTime;
+		}
+
+		const int feedback = i == cPreviousArrow ? cFeedbackPrevious : cFeedbackNext;
+		const float glow = std::max(_feedbackIntensity[feedback] * 0.65f, pressGlow * 0.95f);
+		gui::PlaneFon* arrow = _arrowGlow[i];
+		const D3DXVECTOR2 center = i == cPreviousArrow ? _previousButton->GetPos() : _nextButton->GetPos();
+		arrow->SetPos(center);
+		arrow->SetSize(_arrowBaseSize[i] * pressScale);
+		const float brightness = 1.0f + 0.25f * glow;
+		arrow->GetMaterial().SetColor(D3DXCOLOR(brightness, brightness, brightness, 1.0f));
+		arrow->GetMaterial().SetAlpha(glow);
+	}
 }
 
 void GamersFrame::OnProcessEvent(unsigned id, EventData* data)
@@ -2327,6 +2730,9 @@ void GamersFrame::OnProcessNetEvent(unsigned id, NetEventData* data)
 
 			if (data->failed)
 			{
+				_confirmPending = false;
+				_confirmElapsed = 0.0f;
+				_confirmGamerId = -1;
 				menu()->ShowMessage(GetString(svWarning), GetString(svHintSetGamerFailed), GetString(svOk), uiRoot()->GetVPSize()/2, gui::Widget::waCenter, 0.0f);
 			}
 			else
@@ -3942,6 +4348,8 @@ void RaceMenu::OnProgress(float deltaTime)
 		_spaceshipFrame->OnProgress(deltaTime);
 	if (_angarFrame)
 		_angarFrame->OnProgress(deltaTime);
+	if (_gamers)
+		_gamers->OnProgress(deltaTime);
 }
 
 Player* RaceMenu::GetPlayer()

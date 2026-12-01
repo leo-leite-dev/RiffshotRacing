@@ -375,11 +375,8 @@ private:
 	ServerType _serverType;
 
 	gui::Dummy* _root;
-	gui::PlaneFon* _winFrame;
-	gui::PlaneFon* _topPanel;
-	gui::PlaneFon* _bottomPanel;
-	gui::Label* _version;
-	gui::Label* _brandTagline;
+	gui::PlaneFon* _background;
+	gui::PlaneFon* _menuLines[8];
 
 	std::vector<gui::Button*> _menuItems;
 
@@ -422,6 +419,7 @@ public:
 
 	void AdjustLayout(const D3DXVECTOR2& vpSize);
 	void Show(bool value);
+	void SetMenuItemsVisible(bool value);
 	void OnProgress(float deltaTime);
 
 	gui::Widget* GetRoot();

@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "game/ResourceManager.h"
+#include "game/PilotCatalog.h"
 
 #include "game/World.h"
 
@@ -2405,9 +2406,23 @@ void ResourceManager::LoadGUI()
 
 	LoadImage("GUI\\final.dds");
 	LoadImage("GUI\\loadingFrame.dds");
-	LoadImage("GUI\\startLogo.dds");
-	LoadImage("GUI\\yardLogo.png", 1, false, false, -1, true);
-	LoadImage("GUI\\laboratoria24.png", 1, false, false, -1, true);
+	LoadImage("..\\..\\..\\assets\\ui\\main-menu-rock-neon.png", 1, false, false, -1, true);
+	const std::string pilotSelectionRoot = "..\\..\\..\\assets\\ui\\character-selection\\";
+	LoadImage(pilotSelectionRoot + "character-selection-background.png", 1, false, false, -1, true);
+	LoadImage(pilotSelectionRoot + "player-label-01.png", 1, false, false, -1, true);
+	LoadImage(pilotSelectionRoot + "pilot-arrow-left-glow.png", 1, false, false, -1, true);
+	LoadImage(pilotSelectionRoot + "pilot-arrow-right-glow.png", 1, false, false, -1, true);
+	LoadImage(pilotSelectionRoot + "pilot-nameplates-corrected.png", 1, false, false, -1, true);
+	LoadImage(pilotSelectionRoot + "select-hero.png", 1, false, false, -1, true);
+	for (std::vector<PilotProfile>::const_iterator pilot = GetPilotCatalog().begin();
+		pilot != GetPilotCatalog().end(); ++pilot)
+	{
+		LoadImage(pilotSelectionRoot + "portraits\\" + pilot->id + ".png", 1, false, false, -1, true);
+		LoadImage(pilotSelectionRoot + "backgrounds\\" + pilot->id + ".png", 1, false, false, -1, true);
+		const std::string planetImage = pilot->originId == "voltaris"
+			? "voltaris-globe.png" : pilot->id + "-planet.png";
+		LoadImage(pilotSelectionRoot + "planets\\" + planetImage, 1, false, false, -1, true);
+	}
 	LoadImage("GUI\\mapFrame.png", 1, false, false, -1, true);
 	LoadImage("GUI\\start.png", 1, false, false, -1, true);
 	LoadImage("GUI\\playerPoint2.png", 1, false, false, -1, true);

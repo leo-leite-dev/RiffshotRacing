@@ -18,7 +18,7 @@ const D3DXVECTOR2 Menu::cMaxWinSize(3072.0f, 1536.0f);
 
 
 
-Menu::Menu(GameMode* game): _game(game), _state(msMain2), _loadingVisible(false), _optionsVisible(false), _startOptionsVisible(false), _startupIntroPending(true), _screenFon(0), _mainMenu2(0), _raceMenu2(0), _hudMenu(0), _finishMenu2(NULL), _finalMenu(NULL), _infoMenu(0), _optionsMenu(NULL), _startOptionsMenu(NULL), _weaponTime(-1), _messageTime(-1), _musicTime(-1)
+Menu::Menu(GameMode* game): _game(game), _state(msMain2), _loadingVisible(false), _optionsVisible(false), _startOptionsVisible(false), _startupIntroPending(false), _screenFon(0), _mainMenu2(0), _raceMenu2(0), _hudMenu(0), _finishMenu2(NULL), _finalMenu(NULL), _infoMenu(0), _optionsMenu(NULL), _startOptionsMenu(NULL), _weaponTime(-1), _messageTime(-1), _musicTime(-1)
 {
 	_controlEvent = new MyControlEvent(this);
 	_game->GetWorld()->GetControl()->InsertEvent(_controlEvent);
@@ -468,6 +468,9 @@ void Menu::SetOptionsMenu(bool init)
 {
 	if (init && !_optionsMenu)
 	{
+		if (_mainMenu2)
+			_mainMenu2->SetMenuItemsVisible(false);
+
 		_optionsMenu = new n::OptionsMenu(this, GetGUI()->GetRoot());
 		_optionsMenu->Show(true);
 		_optionsMenu->SetState(n::OptionsMenu::msGame);
@@ -480,6 +483,8 @@ void Menu::SetOptionsMenu(bool init)
 	{
 		_optionsMenu->GetRoot()->ShowModal(false);
 		lsl::SafeDelete(_optionsMenu);
+		if (_mainMenu2)
+			_mainMenu2->SetMenuItemsVisible(true);
 	}
 }
 

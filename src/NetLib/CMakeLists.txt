@@ -44,6 +44,9 @@ target_include_directories(${PROJECT_NAME} PRIVATE
 )
 
 if (MSVC)
+    # Boost detects exception support through _CPPUNWIND; enable it so its
+    # header-only throw_exception implementation is emitted in this target.
+    target_compile_options(${PROJECT_NAME} PRIVATE /EHsc)
     target_include_directories(${PROJECT_NAME} PRIVATE
         ${CMAKE_SOURCE_DIR}/extern/directx/include
     )
