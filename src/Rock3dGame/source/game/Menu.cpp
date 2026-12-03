@@ -722,6 +722,20 @@ bool Menu::OnHandleInput(const InputMessage& msg)
 		_userChat->CharInput(msg.unicode);
 	}
 
+	const bool garageVisible = _state == msRace2 && _raceMenu2 &&
+		_raceMenu2->GetState() == n::RaceMenu::msGarage &&
+		(!_acceptDlg || !_acceptDlg->visible()) &&
+		(!_messageDlg || !_messageDlg->visible()) &&
+		!IsChatInputVisible();
+	if (garageVisible &&
+		(msg.key == vkLeft || msg.key == vkRight ||
+		msg.key == vkShoulderLeft || msg.key == vkShoulderRight))
+	{
+		_raceMenu2->GarageSwitchCar(
+			msg.key == vkRight || msg.key == vkShoulderRight ? 1 : -1);
+		return true;
+	}
+
 	if (_navElementsList.size() > 0)
 	{
 		VirtualKey dirKeys[cNavDirEnd] = {vkLeft, vkRight, vkUp, vkDown};

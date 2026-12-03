@@ -310,7 +310,9 @@ const std::string cStringValueStr[cStringValueEnd] = {
 	"svYouReadyStayPlanet",
 	"svBuyReward",
 
-	"svCredits"
+	"svCredits",
+	"scAxel",
+	"scAxelInfo"
 };
 
 const std::string cLangCharsetStr[cLangCharsetEnd] = {"lcDefault", "lcEastEurope", "lcRussian", "lcBaltic"};
@@ -2097,6 +2099,8 @@ void ResourceManager::LoadCars()
 	LoadMesh("Car\\mustangWheel.r3d");
 	LoadMesh("Car\\xCar.r3d");
 	LoadMesh("Car\\xCarWheel.r3d");
+	LoadMesh("Car\\axel.r3d");
+	LoadMesh("Car\\axelWheel.r3d");
 
 	LoadMesh("Car\\marauderCrush.r3d", false, true, true);
 	LoadMesh("Car\\airbladeCrush.r3d", false, true, true);
@@ -2128,6 +2132,7 @@ void ResourceManager::LoadCars()
 	LoadImage("Car\\devildriverBoss.dds", cGenMipLevel);
 	LoadImage("Car\\mustang.dds", cGenMipLevel);
 	LoadImage("Car\\xCar.dds", cGenMipLevel);
+	LoadImage("Car\\axel.png", cGenMipLevel);
 
 	LoadImage("Car\\marauderCrush.dds", cGenMipLevel, true);
 	LoadImage("Car\\airbladeCrush.dds", cGenMipLevel, true);
@@ -2158,6 +2163,7 @@ void ResourceManager::LoadCars()
 	LoadCarLibMat("Car\\devildriverBoss", "Car\\devildriverBoss.dds");
 	LoadCarLibMat("Car\\mustang", "Car\\mustang.dds");
 	LoadCarLibMat("Car\\xCar", "Car\\xCar.dds");
+	LoadCarLibMat("Car\\axel", "Car\\axel.png");
 
 	LoadImage2dLibMat("Car\\marauderWheel", "Car\\marauder.dds");
 	LoadImage2dLibMat("Car\\buggiWheel", "Car\\buggi.dds");
@@ -2175,6 +2181,7 @@ void ResourceManager::LoadCars()
 	LoadImage2dLibMat("Car\\monstertruckBossWheel", "Car\\monstertruckBoss.dds");
 	LoadImage2dLibMat("Car\\manticoraBossWheel", "Car\\manticoraBoss.dds");
 	LoadImage2dLibMat("Car\\mustangWheel", "Car\\mustang.dds");
+	LoadImage2dLibMat("Car\\axelWheel", "Car\\axel.png");
 
 	LoadImage2dLibMat("Car\\marauderCrush", "Car\\marauderCrush.dds");
 	LoadImage2dLibMat("Car\\airbladeCrush", "Car\\airbladeCrush.dds");
@@ -2534,6 +2541,34 @@ void ResourceManager::LoadGUI()
 	LoadImage("GUI\\carBoxSel.png", 1, false, false, -1, true);	
 	LoadImage("GUI\\header2.png", 1, false, false, -1, true);	
 	LoadImage("GUI\\lock.png", 1, false, false, -1, true);
+	LoadImage("GUI\\RiffshotShop\\vehicle_shop_bottom_card.png", 1, false, false, -1, true);
+	LoadImage("GUI\\RiffshotShop\\Performance\\vehicle_performance_card.png", 1, false, false, -1, true);
+	LoadImage("GUI\\RiffshotShop\\Performance\\header.png", 1, false, false, -1, true);
+	LoadImage("GUI\\RiffshotShop\\Performance\\speed.png", 1, false, false, -1, true);
+	LoadImage("GUI\\RiffshotShop\\Performance\\acceleration.png", 1, false, false, -1, true);
+	LoadImage("GUI\\RiffshotShop\\Performance\\resistance.png", 1, false, false, -1, true);
+	LoadImage("GUI\\RiffshotShop\\Performance\\bar_fill_masked.png", 1, false, false, -1, true);
+	LoadImage("GUI\\RiffshotShop\\ColorSelector\\color_selector_frame.png", 1, true, false, -1, true);
+	LoadImage("GUI\\RiffshotShop\\ColorSelector\\color_slot_fill.png", 1, true, false, -1, true);
+	LoadImage("GUI\\RiffshotShop\\Top\\header_layout_background.png", 1, true, false, -1, true);
+	LoadImage("GUI\\RiffshotShop\\Top\\header_dynamic_background.png", 1, true, false, -1, true);
+	LoadImage("GUI\\RiffshotShop\\Top\\header_hit_target.png", 1, true, false, -1, true);
+	LoadImage("GUI\\RiffshotShop\\Top\\header_layout_selection_0.png", 1, true, false, -1, true);
+	LoadImage("GUI\\RiffshotShop\\Top\\header_layout_selection_1.png", 1, true, false, -1, true);
+	LoadImage("GUI\\RiffshotShop\\Top\\header_layout_selection_2.png", 1, true, false, -1, true);
+	LoadImage("GUI\\RiffshotShop\\Top\\header_layout_selection_3.png", 1, true, false, -1, true);
+	LoadImage("GUI\\RiffshotShop\\Top\\header_layout_selection_4.png", 1, true, false, -1, true);
+	LoadImage("GUI\\RiffshotShop\\Top\\header_layout_selection_5.png", 1, true, false, -1, true);
+	LoadImage("GUI\\RiffshotShop\\Top\\header_layout_selection_6.png", 1, true, false, -1, true);
+	LoadImage("GUI\\RiffshotShop\\Top\\header_layout_selection_7.png", 1, true, false, -1, true);
+	LoadImage("GUI\\RiffshotShop\\Top\\logo_block_reference.png", 1, true, false, -1, true);
+	LoadImage("GUI\\RiffshotShop\\Top\\slot_selected_reconstructed.png", 1, true, false, -1, true);
+	LoadImage("GUI\\RiffshotShop\\Top\\slot_normal_reconstructed.png", 1, true, false, -1, true);
+	LoadImage("GUI\\RiffshotShop\\Top\\slot_locked_reconstructed.png", 1, true, false, -1, true);
+	LoadImage("GUI\\RiffshotShop\\Top\\lock_icon_reconstructed.png", 1, true, false, -1, true);
+	LoadImage("GUI\\RiffshotShop\\Top\\balance_panel_reconstructed.png", 1, true, false, -1, true);
+	LoadImage("GUI\\RiffshotShop\\Top\\cash_icon_reconstructed.png", 1, true, false, -1, true);
+	LoadImage("GUI\\RiffshotShop\\Top\\real_currency.png", 1, true, false, -1, true);
 	LoadImage("GUI\\buyButton_russian.png", 1, false, false, -1, true);
 	LoadImage("GUI\\buyButtonSel_russian.png", 1, false, false, -1, true);
 	LoadImage("GUI\\buyButton_english.png", 1, false, false, -1, true);
@@ -2559,6 +2594,7 @@ void ResourceManager::LoadGUI()
 	LoadImage("GUI\\hyperSlot.png", 1, false, false, -1, true);
 
 	//cars
+	LoadImage("GUI\\Cars\\axel.png", 1, false, false, -1, true);
 	LoadImage("GUI\\Cars\\marauder.png", 1, false, false, -1, true);
 	LoadImage("GUI\\Cars\\dirtdevil.png", 1, false, false, -1, true);
 	LoadImage("GUI\\Cars\\manticora.png", 1, false, false, -1, true);
@@ -2712,6 +2748,16 @@ void ResourceManager::LoadGUI()
 
 
 	LoadFont("Header", 44, 0, false, "Verdana");
+	LoadFont("ShopDisplay", 40, FW_BOLD, true, "Arial Black");
+	LoadFont("ShopName", 76, FW_BOLD, true, "Arial Black");
+	LoadFont("ShopPrice", 36, FW_BOLD, true, "Arial Black");
+	LoadFont("ShopBalanceTitle", 24, FW_BOLD, true, "Arial Black");
+	LoadFont("ShopPerformanceHeader", 20, FW_BOLD, true, "Arial Black");
+	LoadFont("ShopPerformanceHeaderCompact", 16, FW_BOLD, true, "Arial Black");
+	LoadFont("ShopPerformanceBody", 16, FW_BOLD, true, "Arial Black");
+	LoadFont("ShopPerformanceBodyCompact", 12, FW_BOLD, true, "Arial Black");
+	LoadFont("ShopPerformanceValue", 18, FW_BOLD, true, "Arial Black");
+	LoadFont("ShopPerformanceValueCompact", 14, FW_BOLD, true, "Arial Black");
 	//
 	LoadFont("Item", 32, 0, false, "Verdana");
 	//14

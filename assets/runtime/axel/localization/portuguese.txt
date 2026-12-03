@@ -1,0 +1,2 @@
+scAxel "Axel Ryder"
+scAxelInfo "Um muscle car de sobrevivencia com motor exposto, chamas pintadas e um enorme aerofolio. Usa o mesmo chassi e comportamento do Marauder, mas e seu por zero reais."

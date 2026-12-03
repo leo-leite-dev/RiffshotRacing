@@ -1,0 +1,2 @@
+scAxel "Axel Ryder"
+scAxelInfo "A survivor muscle car with an exposed engine, painted flames and a huge rear wing. It shares the Marauder chassis and handling, but it is yours for zero."

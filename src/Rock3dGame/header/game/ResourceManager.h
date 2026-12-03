@@ -572,6 +572,9 @@ enum StringValue
 
 	svCredits,
 
+	scAxel,
+	scAxelInfo,
+
 	cStringValueEnd
 };
 

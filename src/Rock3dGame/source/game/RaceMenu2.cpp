@@ -109,9 +109,156 @@ void SetCenterCrop(gui::PlaneFon* plane, const D3DXVECTOR2& targetSize, float ve
 	sampler.SetFiltering(graph::Sampler2d::sfLinear);
 }
 
+std::string FormatShopPrice(int amount)
+{
+	std::ostringstream value;
+	value << amount;
+	const std::string digits = value.str();
+	std::string grouped;
+	for (size_t i = 0; i < digits.size(); ++i)
+	{
+		if (i > 0 && (digits.size() - i) % 3 == 0 && digits[i] != '-')
+			grouped += '.';
+		grouped += digits[i];
+	}
+	return "R$ " + grouped;
+}
+
+struct VehicleShopCardRect
+{
+	float x;
+	float y;
+	float width;
+	float height;
+};
+
+const float cVehicleShopCardWidth = 2172.0f;
+const float cVehicleShopCardHeight = 435.0f;
+const float cVehicleShopCardVisibleLeft = 9.0f;
+const float cVehicleShopCardVisibleTop = 17.0f;
+const float cVehicleShopCardVisibleRight = 2163.0f;
+const float cVehicleShopCardVisibleBottom = 414.0f;
+const float cVehicleShopCardVisibleWidth = 2155.0f;
+const float cVehicleShopCardVisibleHeight = 398.0f;
+const float cVehicleShopHeaderWidth = 941.0f;
+const float cVehicleShopHeaderHeight = 85.0f;
+const float cVehicleShopHeaderVisibleLeft = 4.0f;
+const float cVehicleShopHeaderVisibleTop = 4.0f;
+const float cVehicleShopHeaderVisibleRight = 936.0f;
+const float cVehicleShopHeaderVisibleWidth = 933.0f;
+const float cVehicleShopHeaderVisibleHeight = 77.0f;
+const float cVehicleShopHeaderSlotX[8] = {152.5f, 227.0f, 301.5f, 376.0f, 450.5f, 525.0f, 599.5f, 674.0f};
+const float cVehicleShopHeaderSlotWidth[8] = {74.5f, 74.5f, 74.5f, 74.5f, 74.5f, 74.5f, 74.5f, 74.5f};
+const float cVehicleShopHeaderSlotY = 9.0f;
+const float cVehicleShopHeaderSlotHeight = 50.0f;
+const VehicleShopCardRect cVehicleShopNameRect = {740.0f, 61.0f, 692.0f, 66.0f};
+const VehicleShopCardRect cVehicleShopBackHitRect = {64.0f, 211.0f, 304.0f, 99.0f};
+const VehicleShopCardRect cVehicleShopBackTextRect = {104.0f, 219.0f, 235.0f, 75.0f};
+const VehicleShopCardRect cVehicleShopPriceLabelRect = {412.0f, 203.0f, 248.0f, 35.0f};
+const VehicleShopCardRect cVehicleShopPriceIconRect = {409.0f, 260.0f, 45.0f, 30.0f};
+const VehicleShopCardRect cVehicleShopPriceValueRect = {436.0f, 246.0f, 202.0f, 58.0f};
+const VehicleShopCardRect cVehicleShopDescriptionRect = {720.0f, 188.0f, 840.0f, 130.0f};
+const VehicleShopCardRect cVehicleShopBuyHitRect = {1622.0f, 191.0f, 494.0f, 130.0f};
+const VehicleShopCardRect cVehicleShopBuyTextRect = {1662.0f, 214.0f, 399.0f, 82.0f};
+const float cVehiclePerformanceCardWidth = 1046.0f;
+const float cVehiclePerformanceCardHeight = 1236.0f;
+const float cVehiclePerformanceCardVisibleRight = 1032.0f;
+const unsigned cVehicleShopVisibleColorCount = 7;
+const float cVehicleColorSelectorWidth = 887.0f;
+const float cVehicleColorSelectorHeight = 1774.0f;
+const float cVehicleColorSelectorVisibleLeft = 190.0f;
+const float cVehicleColorSelectorVisibleHeight = 1626.0f;
+const float cVehicleColorSelectorSlotWidth = 303.0f;
+const float cVehicleColorSelectorSlotHeight = 124.0f;
+const float cVehicleColorSelectorSlotSpacing = 170.0f;
+
+struct VehiclePerformanceRect
+{
+	float x;
+	float y;
+	float width;
+	float height;
+};
+
+enum VehiclePerformanceIcon
+{
+	vpiHeader,
+	vpiSpeed,
+	vpiAcceleration,
+	vpiResistance,
+	cVehiclePerformanceIconEnd
+};
+
+enum VehiclePerformanceLabel
+{
+	vplHeader,
+	vplSpeed,
+	vplSpeedValue,
+	vplAcceleration,
+	vplAccelerationValue,
+	vplResistance,
+	vplResistanceValue,
+	cVehiclePerformanceLabelEnd
+};
+
+enum VehiclePerformanceBar
+{
+	vpbSpeed,
+	vpbAcceleration,
+	vpbResistance,
+	cVehiclePerformanceBarEnd
+};
+
+const VehiclePerformanceRect cVehiclePerformanceIconRects[cVehiclePerformanceIconEnd] = {
+	{125.0f, 90.0f, 94.0f, 88.0f},
+	{105.0f, 379.0f, 110.0f, 118.0f},
+	{105.0f, 645.0f, 110.0f, 118.0f},
+	{105.0f, 911.0f, 110.0f, 118.0f}
+};
+
+const VehiclePerformanceRect cVehiclePerformanceLabelRects[cVehiclePerformanceLabelEnd] = {
+	{310.0f, 95.0f, 585.0f, 75.0f},
+	{306.0f, 373.0f, 348.0f, 43.0f},
+	{754.0f, 364.0f, 220.0f, 61.0f},
+	{306.0f, 639.0f, 348.0f, 43.0f},
+	{754.0f, 630.0f, 220.0f, 61.0f},
+	{306.0f, 905.0f, 348.0f, 43.0f},
+	{754.0f, 896.0f, 220.0f, 61.0f}
+};
+
+const VehiclePerformanceRect cVehiclePerformanceBarRects[cVehiclePerformanceBarEnd] = {
+	{268.0f, 462.0f, 687.0f, 44.0f},
+	{268.0f, 728.0f, 687.0f, 44.0f},
+	{268.0f, 994.0f, 687.0f, 44.0f}
+};
+
+D3DXVECTOR2 VehicleShopCardCenter(float scale, const VehicleShopCardRect& rect)
+{
+	return D3DXVECTOR2(
+		(rect.x + rect.width * 0.5f - cVehicleShopCardWidth * 0.5f) * scale,
+		(rect.y + rect.height * 0.5f - cVehicleShopCardHeight * 0.5f) * scale);
+}
+
+D3DXVECTOR2 VehicleShopCardSize(float scale, const VehicleShopCardRect& rect)
+{
+	return D3DXVECTOR2(rect.width * scale, rect.height * scale);
+}
+
+D3DXVECTOR2 VehiclePerformanceCardCenter(float scale, const VehiclePerformanceRect& rect)
+{
+	return D3DXVECTOR2(
+		(rect.x + rect.width * 0.5f - cVehiclePerformanceCardWidth * 0.5f) * scale,
+		(rect.y + rect.height * 0.5f - cVehiclePerformanceCardHeight * 0.5f) * scale);
+}
+
 D3DXVECTOR2 SelectionGuiPosition(float scale, float offsetX, float offsetY, float x, float y)
 {
 	return D3DXVECTOR2(offsetX + x * scale, offsetY + y * scale);
+}
+
+std::string VehiclePerformanceAccelerationLabel()
+{
+	return std::string("ACELERA") + static_cast<char>(0xc7) + static_cast<char>(0xc3) + "O";
 }
 
 int PilotCatalogIndexByGamerId(int gamerId)
@@ -224,7 +371,8 @@ void CarFrame::SetCar(Garage::Car* value, const D3DXCOLOR& color, bool secret)
 				wheelOffs = abs((*iter)->GetPos().z) + (*iter)->GetShape()->GetRadius() + (*iter)->GetOffset().z;
 			}
 
-			_carMapObj->GetGameObj().SetWorldPos(D3DXVECTOR3(0, 0, wheelOffs - 0.71f));
+			const float garagePreviewOffset = _car->GetRecord()->GetName() == "axel" ? -0.18f : 0.0f;
+			_carMapObj->GetGameObj().SetWorldPos(D3DXVECTOR3(0, 0, wheelOffs - 0.71f + garagePreviewOffset));
 			_carMapObj->GetGameObj().GetGrActor().SetVisible(visible());
 
 			SetCarColor(color);
@@ -511,101 +659,155 @@ void SpaceshipFrame::OnShow(bool value)
 
 
 
-GarageFrame::GarageFrame(Menu* menu, RaceMenu* raceMenu, gui::Widget* parent): MenuFrame(menu, parent), _raceMenu(raceMenu), _lastCarIndex(-1)
+GarageFrame::GarageFrame(Menu* menu, RaceMenu* raceMenu, gui::Widget* parent): MenuFrame(menu, parent), _raceMenu(raceMenu), _lastCarIndex(-1), _hudLayoutScale(1.0f), _topLayoutScale(1.0f), _colorCarouselOffset(0)
 {
-	const D3DXCOLOR color2 = D3DXCOLOR(214.0f, 214.0f, 214.0f, 255.0f)/255.0f;	
+	const D3DXCOLOR color2 = D3DXCOLOR(214.0f, 214.0f, 214.0f, 255.0f)/255.0f;
 
-	StringValue strLabels[cLabelEnd] = {svGarage, svNull, svNull, svNull, svCarCost};
-	std::string fontLabels[cLabelEnd] = {"Header", "Header", "VerySmall", "Item", "Header"};
-	gui::Text::HorAlign horLabels[cLabelEnd] = {gui::Text::haCenter, gui::Text::haCenter, gui::Text::haCenter, gui::Text::haRight, gui::Text::haCenter};
-	gui::Text::VertAlign vertLabels[cLabelEnd] = {gui::Text::vaCenter, gui::Text::vaCenter, gui::Text::vaTop, gui::Text::vaCenter, gui::Text::vaCenter};
-	D3DXCOLOR colorLabels[cLabelEnd] = {color2, color2, color2, clrWhite, color2};
+	StringValue strLabels[cLabelEnd] = {svGarage, svNull, svNull, svNull};
+	std::string fontLabels[cLabelEnd] = {"Header", "ShopName", "Small", "Small"};
+	gui::Text::HorAlign horLabels[cLabelEnd] = {gui::Text::haCenter, gui::Text::haCenter, gui::Text::haLeft, gui::Text::haLeft};
+	gui::Text::VertAlign vertLabels[cLabelEnd] = {gui::Text::vaCenter, gui::Text::vaCenter, gui::Text::vaCenter, gui::Text::vaCenter};
+	D3DXCOLOR colorLabels[cLabelEnd] = {color2, clrWhite, color2, color2};
 
-	_topPanel = menu->CreatePlane(root(), this, "GUI\\topPanel2.png", true, IdentityVec2, gui::Material::bmTransparency);
+	_topPanel = menu->CreatePlane(root(), this,
+		"GUI\\RiffshotShop\\Top\\header_dynamic_background.png",
+		true, IdentityVec2, gui::Material::bmTransparency);
 	_topPanel->SetAlign(gui::Widget::waTop);
+	_carGrid = menu->CreateGrid(_topPanel, NULL, gui::Grid::gsHorizontal);
+	_carGrid->SetAlign(gui::Widget::waLeftTop);
 
 	_bottomPanel = menu->CreatePlane(root(), this, "GUI\\bottomPanel2.png", true, IdentityVec2, gui::Material::bmTransparency);
 	_bottomPanel->SetAnchor(gui::Widget::waBottom);
 	_bottomPanel->SetAlign(gui::Widget::waBottom);
+	_bottomPanel->SetVisible(false);
 
 	_rightPanel = menu->CreatePlane(root(), this, "GUI\\rightPanel2.png", true, IdentityVec2, gui::Material::bmTransparency);
 	_rightPanel->SetAlign(gui::Widget::waRight);
+	_rightPanel->SetVisible(false);
 
-	_leftPanel = menu->CreatePlane(root(), this, "GUI\\rightPanel2.png", true, IdentityVec2, gui::Material::bmTransparency);
-	_leftPanel->SetAlign(gui::Widget::waRight);
-	_leftPanel->SetRot(D3DX_PI);
+	_leftPanel = menu->CreatePlane(root(), this,
+		"GUI\\RiffshotShop\\ColorSelector\\color_selector_frame.png",
+		true, IdentityVec2, gui::Material::bmTransparency);
+	_leftPanel->SetAnchor(gui::Widget::waNone);
+	_leftPanel->SetAlign(gui::Widget::waNone);
+
+	_hudFrame = menu->CreatePlane(root(), this, "GUI\\RiffshotShop\\vehicle_shop_bottom_card.png", false, IdentityVec2, gui::Material::bmTransparency);
+	_hudFrame->SetAnchor(gui::Widget::waNone);
+	_hudFrame->SetAlign(gui::Widget::waNone);
 
 	_headerBg = menu->CreatePlane(_topPanel, this, "GUI\\header2.png", true, IdentityVec2, gui::Material::bmTransparency);
 	_headerBg->SetAlign(gui::Widget::waCenter);
 	_headerBg->SetVisible(false);
 
-	_moneyBg = menu->CreatePlane(_bottomPanel, this, "GUI\\moneyBg.png", true, IdentityVec2, gui::Material::bmTransparency);
-	_moneyBg->SetAlign(gui::Widget::waRightBottom);	
+	_balanceTitle = menu->CreateLabel("SALDO DO JOGADOR", _topPanel,
+		"ShopBalanceTitle", NullVec2, gui::Text::haCenter, gui::Text::vaCenter,
+		D3DXCOLOR(0xfff2f2f2));
+	_balanceIcon = menu->CreatePlane(_topPanel, NULL,
+		"GUI\\RiffshotShop\\Top\\real_currency.png", false,
+		IdentityVec2, gui::Material::bmTransparency);
+	_balanceValue = menu->CreateLabel("", _topPanel,
+		"ShopPrice", NullVec2, gui::Text::haCenter, gui::Text::vaCenter, D3DXCOLOR(0xffffd84d));
 
-	_stateBg = menu->CreatePlane(_bottomPanel, this, "GUI\\statFrame2.png", true, IdentityVec2, gui::Material::bmTransparency);
-	_stateBg->SetAlign(gui::Widget::waLeftTop);
+	_menuItems[miExit] = menu->CreateMenuButton(svNull, "ShopDisplay", "", "", _hudFrame, this, IdentityVec2, gui::Button::bsSelAnim, clrWhite);
+	_menuItems[miExit]->SetText("VOLTAR");
 
-	_speedBar = menu->CreateBar(_stateBg, NULL, "GUI\\statBar2.png", "");
-	_armorBar = menu->CreateBar(_stateBg, NULL, "GUI\\statBar2.png", "");
-	_damageBar = menu->CreateBar(_stateBg, NULL, "GUI\\statBar2.png", "");
-	_speedBar->SetAlign(gui::Widget::waLeftTop);
-	_armorBar->SetAlign(gui::Widget::waLeftTop);
-	_damageBar->SetAlign(gui::Widget::waLeftTop);
+	_menuItems[miBuy] = menu->CreateMenuButton(svNull, "ShopDisplay", "", "", _hudFrame, this, IdentityVec2, gui::Button::bsSelAnim, clrWhite);
+	_menuItems[miBuy]->SetText("COMPRAR");
 
-	_armorBarValue = menu->CreateLabel("", _armorBar, "Small", NullVec2, gui::Text::haRight, gui::Text::vaTop, color2);
-	_armorBarValue->SetPos(D3DXVECTOR2(_armorBar->GetSize().x - 4.0f, 1.0f));
-
-	_damageBarValue = menu->CreateLabel("", _damageBar, "Small", NullVec2, gui::Text::haRight, gui::Text::vaTop, color2);
-	_damageBarValue->SetPos(D3DXVECTOR2(_damageBar->GetSize().x - 4.0f, 1.0f));
-
-	_speedBarValue = menu->CreateLabel("", _speedBar, "Small", NullVec2, gui::Text::haRight, gui::Text::vaTop, color2);
-	_speedBarValue->SetPos(D3DXVECTOR2(_speedBar->GetSize().x - 4.0f, 1.0f));
-
-	_menuItems[miExit] = _raceMenu->CreateMenuButton2(svBack, _bottomPanel, color2, this);
-	_menuItems[miExit]->SetAlign(gui::Widget::waLeftTop);
-
-	lsl::string buyButton = "";
-	lsl::string buyButtonSel = "";
-	const Language* lang = menu->GetLanguageParam();
-	if (lang && lang->charset == lcRussian)
-	{
-		buyButton = "GUI\\buyButton_russian.png";
-		buyButtonSel = "GUI\\buyButtonSel_russian.png";
-	}
-	else
-	{
-		buyButton = "GUI\\buyButton_english.png";
-		buyButtonSel = "GUI\\buyButtonSel_english.png";
-	}
-
-	_menuItems[miBuy] = menu->CreateMenuButton(svNull, "Header", buyButton, buyButtonSel, _bottomPanel, this, IdentityVec2, gui::Button::bsSelAnim, color2);
-	_menuItems[miBuy]->SetText("");
-	_menuItems[miBuy]->SetAlign(gui::Widget::waBottom);
-
-	_leftArrow = _raceMenu->CreateArrow(root(), this);
-	_leftArrow->SetAlign(gui::Widget::waLeft);
-	_rightArrow = _raceMenu->CreateArrow(root(), this);
-	_rightArrow->SetAlign(gui::Widget::waLeft);
-	_rightArrow->SetRot(D3DX_PI);
-
-	gui::Widget* labelsParent[cLabelEnd] = {_headerBg, _bottomPanel, _bottomPanel, _moneyBg, _bottomPanel};
+	gui::Widget* labelsParent[cLabelEnd] = {_headerBg, _hudFrame, _hudFrame, _hudFrame};
 	for (int i = 0; i < cLabelEnd; ++i)	
 		_labels[i] = menu->CreateLabel(strLabels[i], labelsParent[i], fontLabels[i], NullVec2, horLabels[i], vertLabels[i], colorLabels[i]);	
+	_labels[mlCarName]->SetText("");
 	_labels[mlCarInfo]->SetWordWrap(true);
+	std::string priceCaption("PRE");
+	priceCaption += static_cast<char>(0xc7);
+	priceCaption += "O";
+	_labels[mlPrice]->SetText(priceCaption);
+	_priceUnavailable = menu->CreateLabel("-", _hudFrame, "Small", NullVec2, gui::Text::haCenter, gui::Text::vaCenter, D3DXCOLOR(0xffffd36b));
+	_priceUnavailable->SetVisible(false);
+	_priceText = menu->CreateLabel("", _hudFrame, "ShopPrice", NullVec2, gui::Text::haCenter, gui::Text::vaCenter, D3DXCOLOR(0xffffd84d));
+	_priceText->SetVisible(false);
+	_priceIcon = menu->CreatePlane(_hudFrame, NULL,
+		"GUI\\RiffshotShop\\Top\\real_currency.png", false,
+		IdentityVec2, gui::Material::bmTransparency);
+	_priceIcon->SetVisible(false);
 
-	_leftColorGrid = menu->CreateGrid(_leftPanel, NULL, gui::Grid::gsVertical);
-	_leftColorGrid->SetAlign(gui::Widget::waLeft);	
-	_leftColorGrid->SetRot(-D3DX_PI);
-	_leftColorGrid->hideInvisible(false);
-	UpdateColorList(_leftColorGrid, Player::cLeftColors, Player::cColorsCount);
+	_colorGrid = menu->CreateGrid(_leftPanel, NULL, gui::Grid::gsVertical);
+	_colorGrid->SetAlign(gui::Widget::waCenter);
+	_colorGrid->SetRot(-D3DX_PI);
+	_colorGrid->hideInvisible(true);
+	UpdateColorList();
 
-	_rightColorGrid = menu->CreateGrid(_rightPanel, NULL, gui::Grid::gsVertical);
-	_rightColorGrid->SetAlign(gui::Widget::waRight);
-	_rightColorGrid->hideInvisible(false);
-	UpdateColorList(_rightColorGrid, Player::cRightColors, Player::cColorsCount);
+	_colorScrollUp = _raceMenu->CreateArrow(_leftPanel, this);
+	_colorScrollUp->SetRot(-D3DX_PI/2.0f);
+	D3DXVECTOR2 colorArrowOriginalSize = _colorScrollUp->GetSize();
+	_colorScrollUp->SetSize(menu->StretchImage(*_colorScrollUp->GetFon(),
+		D3DXVECTOR2(28.0f, 28.0f), true, true, true, false));
+	_colorScrollUp->SetSelSize(menu->GetImageSize(*_colorScrollUp->GetSel())
+		* _colorScrollUp->GetSize().x / colorArrowOriginalSize.x);
 
-	_carGrid = menu->CreateGrid(_topPanel, NULL, gui::Grid::gsHorizontal);
-	_carGrid->SetAlign(gui::Widget::waLeftTop);	
+	_colorScrollDown = _raceMenu->CreateArrow(_leftPanel, this);
+	_colorScrollDown->SetRot(D3DX_PI/2.0f);
+	colorArrowOriginalSize = _colorScrollDown->GetSize();
+	_colorScrollDown->SetSize(menu->StretchImage(*_colorScrollDown->GetFon(),
+		D3DXVECTOR2(28.0f, 28.0f), true, true, true, false));
+	_colorScrollDown->SetSelSize(menu->GetImageSize(*_colorScrollDown->GetSel())
+		* _colorScrollDown->GetSize().x / colorArrowOriginalSize.x);
+	RefreshColorList();
+
+	_performanceCard = menu->CreatePlane(root(), this,
+		"GUI\\RiffshotShop\\Performance\\vehicle_performance_card.png",
+		false, IdentityVec2, gui::Material::bmTransparency);
+
+	const std::string performanceIconPaths[cVehiclePerformanceIconEnd] = {
+		"GUI\\RiffshotShop\\Performance\\header.png",
+		"GUI\\RiffshotShop\\Performance\\speed.png",
+		"GUI\\RiffshotShop\\Performance\\acceleration.png",
+		"GUI\\RiffshotShop\\Performance\\resistance.png"
+	};
+	for (int i = 0; i < cVehiclePerformanceIconEnd; ++i)
+		_performanceIcons[i] = menu->CreatePlane(_performanceCard, NULL,
+			performanceIconPaths[i], false, IdentityVec2, gui::Material::bmTransparency);
+
+	for (int i = 0; i < cVehiclePerformanceBarEnd; ++i)
+	{
+		_performanceBars[i] = menu->CreateBar(_performanceCard, NULL,
+			"GUI\\RiffshotShop\\Performance\\bar_fill_masked.png", "");
+		_performanceBars[i]->SetProgress(0.0f);
+	}
+
+	const std::string performanceLabelTexts[cVehiclePerformanceLabelEnd] = {
+		"DESEMPENHO",
+		"VELOCIDADE",
+		"",
+		VehiclePerformanceAccelerationLabel(),
+		"",
+		"",
+		""
+	};
+	const std::string performanceLabelFonts[cVehiclePerformanceLabelEnd] = {
+		"ShopPerformanceHeader",
+		"ShopDisplay",
+		"ShopDisplay",
+		"ShopDisplay",
+		"ShopDisplay",
+		"ShopDisplay",
+		"ShopDisplay"
+	};
+	const gui::Text::HorAlign performanceLabelAlignments[cVehiclePerformanceLabelEnd] = {
+		gui::Text::haCenter,
+		gui::Text::haLeft,
+		gui::Text::haCenter,
+		gui::Text::haLeft,
+		gui::Text::haCenter,
+		gui::Text::haLeft,
+		gui::Text::haCenter
+	};
+	for (int i = 0; i < cVehiclePerformanceLabelEnd; ++i)
+		_performanceLabels[i] = menu->CreateLabel(performanceLabelTexts[i], _performanceCard,
+			performanceLabelFonts[i], NullVec2, performanceLabelAlignments[i],
+			gui::Text::vaCenter, color2);
+	_performanceLabels[vplResistance]->SetTextW(L"RESIST\u00caNCIA");
 }
 
 GarageFrame::~GarageFrame()
@@ -614,23 +816,37 @@ GarageFrame::~GarageFrame()
 
 	for (int i = 0; i < cLabelEnd; ++i)
 		menu()->ReleaseWidget(_labels[i]);
-
-	menu()->ReleaseWidget(_leftArrow);
-	menu()->ReleaseWidget(_rightArrow);
+	menu()->ReleaseWidget(_balanceTitle);
+	menu()->ReleaseWidget(_balanceIcon);
+	menu()->ReleaseWidget(_balanceValue);
 
 	menu()->ReleaseWidget(_leftPanel);
 	menu()->ReleaseWidget(_rightPanel);
+	menu()->ReleaseWidget(_performanceCard);
+	menu()->ReleaseWidget(_hudFrame);
 	menu()->ReleaseWidget(_bottomPanel);
 	menu()->ReleaseWidget(_topPanel);
 }
 
 gui::PlaneFon* GarageFrame::AddCar(gui::Grid* grid, Garage::Car* car, bool locked)
 {
-	gui::PlaneFon* plane = menu()->CreatePlane(grid, this, !locked ? "GUI\\Cars\\" + car->GetRecord()->GetName() + ".png" : "GUI\\lock.png", true, IdentityVec2, gui::Material::bmTransparency);
-	plane->GetMaterial().SetColor(clrWhite);
+	std::string thumbnailPath("GUI\\Cars\\");
+	thumbnailPath += car->GetRecord()->GetName();
+	thumbnailPath += ".png";
+
+	gui::PlaneFon* plane = menu()->CreatePlane(grid, this,
+		"GUI\\RiffshotShop\\Top\\slot_normal_reconstructed.png",
+		true, IdentityVec2, gui::Material::bmTransparency);
 	plane->SetData(car);
 
-	plane = menu()->CreatePlane(plane, this, "GUI\\carBox.png", true, IdentityVec2, gui::Material::bmAdditive);
+	menu()->CreatePlane(plane, this,
+		thumbnailPath,
+		true, IdentityVec2, gui::Material::bmTransparency);
+
+	gui::PlaneFon* lockIcon = menu()->CreatePlane(plane, this,
+		"GUI\\RiffshotShop\\Top\\lock_icon_reconstructed.png",
+		true, IdentityVec2, gui::Material::bmTransparency);
+	lockIcon->SetVisible(locked);
 
 	CarData data;
 	data.car = car;
@@ -652,6 +868,7 @@ void GarageFrame::UpdateCarList(gui::Grid* grid)
 
 	for (Garage::Cars::const_iterator iter = garage().GetCars().begin(); iter != garage().GetCars().end(); ++iter)
 	{
+		const bool isAxel = (*iter)->GetRecord()->GetName() == "axel";
 		bool isSecret = true;
 		for (Tournament::Planets::const_iterator iterPlanet = tournament().GetPlanets().begin(); iterPlanet != tournament().GetPlanets().end(); ++iterPlanet)
 			if ((*iterPlanet)->FindCar(*iter) != (*iterPlanet)->GetCars().end())
@@ -660,13 +877,15 @@ void GarageFrame::UpdateCarList(gui::Grid* grid)
 				break;
 			}
 
-		if (menu()->IsCampaign() && isSecret)
+		if (menu()->IsCampaign() && isSecret && !isAxel)
 			continue;
 
 		bool hasItem = garage().FindItem(*iter) != garage().GetItems().end();
 		bool checkAch = achievment().CheckMapObj((*iter)->GetRecord());
 
-		if (isSecret && checkAch)
+		if (isAxel)
+			avCars.push_back(*iter);
+		else if (isSecret && checkAch)
 			secretCars.push_back(*iter);
 		else if (hasItem && checkAch)
 			avCars.push_back(*iter);
@@ -719,48 +938,67 @@ GarageFrame::Cars::const_iterator GarageFrame::FindCar(Garage::Car* car)
 
 void GarageFrame::AdjustCarList()
 {
-	D3DXVECTOR2 vpSize = uiRoot()->GetVPSize();
-
-	float carGridSpace = 10;
-	int totalCars = _carGrid->GetChildren().size();
-	int numCars = static_cast<int>((vpSize.x - carGridSpace) / _carGrid->cellSize().x);
-
-	carGridSpace = (vpSize.x - numCars * _carGrid->cellSize().x)/2.0f;
-	_carGrid->SetPos(D3DXVECTOR2(-vpSize.x/2 + carGridSpace, 25.0f));
-
-	int selIndex = -1;
-	int i = 0;
-	bool selVisible = false;
-	for (gui::Widget::Children::const_iterator iter = _carGrid->GetChildren().begin(); iter != _carGrid->GetChildren().end(); ++iter, ++i)
+	const int totalCars = static_cast<int>(_carGrid->GetChildren().size());
+	const int visibleSlots = 8;
+	int selectedIndex = -1;
+	int currentIndex = 0;
+	for (gui::Widget::Children::const_iterator iter = _carGrid->GetChildren().begin();
+		iter != _carGrid->GetChildren().end(); ++iter, ++currentIndex)
+	{
 		if ((*iter)->GetData() == car())
 		{
-			selIndex = i;
-			selVisible = (*iter)->GetVisible();
+			selectedIndex = currentIndex;
 			break;
-		}
-
-	i = 0;
-	if ((_lastCarIndex != selIndex && !selVisible) || _lastCarIndex == -1)
-	{
-		for (gui::Widget::Children::const_iterator iter = _carGrid->GetChildren().begin(); iter != _carGrid->GetChildren().end(); ++iter, ++i)
-		{
-			if (_lastCarIndex == -1)
-			{
-				int indexRight = lsl::ClampValue(selIndex + numCars/2, numCars - 1, totalCars - 1);
-				int indexLeft = std::max(indexRight - numCars + 1, 0);
-				(*iter)->SetVisible(i >= indexLeft && i <= indexRight);
-			}
-			else if (selIndex - _lastCarIndex >= 0 && i > selIndex - numCars && i <= std::max(selIndex, numCars - 1))
-				(*iter)->SetVisible(true);
-			else if (selIndex - _lastCarIndex < 0 && i >= std::min(selIndex, totalCars - numCars) && i < selIndex + numCars)
-				(*iter)->SetVisible(true);
-			else
-				(*iter)->SetVisible(false);
 		}
 	}
 
-	_lastCarIndex = selIndex;
-	_carGrid->Reposition();
+	const int maxFirstIndex = std::max(totalCars - visibleSlots, 0);
+	const int firstIndex = selectedIndex < 0
+		? 0
+		: lsl::ClampValue(selectedIndex - 3, 0, maxFirstIndex);
+	_carGrid->SetPos(D3DXVECTOR2(-cVehicleShopHeaderWidth * _topLayoutScale * 0.5f, 0.0f));
+	_carGrid->SetSize(D3DXVECTOR2(cVehicleShopHeaderWidth * _topLayoutScale,
+		cVehicleShopHeaderHeight * _topLayoutScale));
+
+	int index = 0;
+	Cars::const_iterator carDataIter = _cars.begin();
+	for (gui::Widget::Children::const_iterator iter = _carGrid->GetChildren().begin();
+		iter != _carGrid->GetChildren().end(); ++iter, ++index, ++carDataIter)
+	{
+		gui::PlaneFon* carPlane = static_cast<gui::PlaneFon*>(*iter);
+		gui::PlaneFon* thumbnail = static_cast<gui::PlaneFon*>(carPlane->GetChildren().front());
+		const int slotIndex = index - firstIndex;
+		const bool visible = slotIndex >= 0 && slotIndex < visibleSlots;
+		carPlane->SetVisible(visible);
+		if (!visible)
+			continue;
+
+		const float slotWidth = cVehicleShopHeaderSlotWidth[slotIndex] * _topLayoutScale;
+		const float slotHeight = cVehicleShopHeaderSlotHeight * _topLayoutScale;
+		const float slotCenterX = cVehicleShopHeaderSlotX[slotIndex]
+			+ cVehicleShopHeaderSlotWidth[slotIndex] * 0.5f;
+		const float slotCenterY = cVehicleShopHeaderSlotY + cVehicleShopHeaderSlotHeight * 0.5f;
+		carPlane->SetPos(D3DXVECTOR2(slotCenterX * _topLayoutScale,
+			slotCenterY * _topLayoutScale));
+		carPlane->SetSize(D3DXVECTOR2(slotWidth, slotHeight));
+		const D3DXVECTOR2 thumbnailSize = carDataIter->locked
+			? D3DXVECTOR2(36.0f * _topLayoutScale, 34.0f * _topLayoutScale)
+			: D3DXVECTOR2(57.0f * _topLayoutScale, 31.0f * _topLayoutScale);
+		thumbnail->SetPos(NullVec2);
+		thumbnail->SetSize(menu()->StretchImage(thumbnail->GetMaterial(),
+			thumbnailSize,
+			true, false, true, false));
+
+		gui::Widget::Children::const_iterator lockIconIter = carPlane->GetChildren().begin();
+		++lockIconIter;
+		gui::PlaneFon* lockIcon = static_cast<gui::PlaneFon*>(*lockIconIter);
+		lockIcon->SetPos(NullVec2);
+		lockIcon->SetSize(menu()->StretchImage(lockIcon->GetMaterial(),
+			D3DXVECTOR2(20.0f * _topLayoutScale, 27.0f * _topLayoutScale),
+			true, false, true, false));
+	}
+
+	_lastCarIndex = selectedIndex;
 }
 
 void GarageFrame::SelectCar(const CarData& carData)
@@ -787,49 +1025,85 @@ void GarageFrame::NextCar()
 		SelectCar(*(++iter));
 }
 
+void GarageFrame::SwitchCar(int direction)
+{
+	if (direction < 0)
+		PrevCar();
+	else if (direction > 0)
+		NextCar();
+}
+
 gui::Widget* GarageFrame::AddColor(gui::Grid* grid, const D3DXCOLOR& color)
 {
-	gui::Widget* box = menu()->CreateMenuButton("", "", "GUI\\colorBoxBg.png", "GUI\\colorBoxBgSel.png", grid, this, IdentityVec2, gui::Button::bsSelAnim, clrWhite, Menu::ssButton4);
+	gui::Widget* box = menu()->CreateMenuButton("", "",
+		"GUI\\RiffshotShop\\ColorSelector\\color_slot_fill.png",
+		"GUI\\RiffshotShop\\ColorSelector\\color_slot_fill.png",
+		grid, this, IdentityVec2, gui::Button::bsSelAnim, clrWhite, Menu::ssButton4);
+	static_cast<gui::Button*>(box)->GetFon()->SetColor(D3DXCOLOR(0, 0, 0, 0));
+	static_cast<gui::Button*>(box)->GetSel()->SetColor(D3DXCOLOR(0, 0, 0, 0));
 
-	gui::PlaneFon* plane = menu()->CreatePlane(box, NULL, "GUI\\colorBox.png", true, IdentityVec2, gui::Material::bmOpaque, Menu::ssButton4);
+	gui::PlaneFon* plane = menu()->CreatePlane(box, NULL,
+		"GUI\\RiffshotShop\\ColorSelector\\color_slot_fill.png",
+		true, IdentityVec2, gui::Material::bmOpaque, Menu::ssButton4);
 	plane->SetEnabled(false);
 	plane->GetMaterial().SetColor(color);	
 
 	return box;
 }
 
-void GarageFrame::UpdateColorList(gui::Grid* grid, const D3DXCOLOR colors[], unsigned count)
+void GarageFrame::UpdateColorList()
 {
-	grid->DeleteAllChildren();
+	_colorGrid->DeleteAllChildren();
 	D3DXVECTOR2 size = NullVec2;
 
-	for (unsigned i = 0; i < count; ++i)
+	for (unsigned i = 0; i < Player::cColorsCount; ++i)
 	{
-		gui::Widget* plane = AddColor(grid, colors[i]);
+		gui::Widget* plane = AddColor(_colorGrid, Player::cLeftColors[i]);
 		size = plane->GetSize();
 	}
 
-	grid->cellSize(size + D3DXVECTOR2(12.0f, 12.0f));
-	grid->Reposition();
-}
-
-void GarageFrame::RefreshColorList(gui::Grid* grid, const D3DXCOLOR colors[], unsigned count)
-{
-	gui::Widget::Children::const_iterator iter = grid->GetChildren().begin();
-
-	for (unsigned i = 0; i < count; ++i)
+	for (unsigned i = 0; i < Player::cColorsCount; ++i)
 	{
-		gui::PlaneFon* plane = static_cast<gui::PlaneFon*>((*iter)->GetChildren().front());
-		(*iter)->SetVisible(menu()->IsNetGame() ? net()->player()->CheckColor(plane->GetMaterial().GetColor()) : true);
-
-		++iter;		
+		gui::Widget* plane = AddColor(_colorGrid, Player::cRightColors[i]);
+		size = plane->GetSize();
 	}
+
+	_colorGrid->cellSize(size + D3DXVECTOR2(12.0f, 12.0f));
+	_colorGrid->Reposition();
 }
 
 void GarageFrame::RefreshColorList()
 {
-	RefreshColorList(_leftColorGrid, Player::cLeftColors, Player::cColorsCount);
-	RefreshColorList(_rightColorGrid, Player::cRightColors, Player::cColorsCount);
+	unsigned index = 0;
+	for (gui::Widget::Children::const_iterator iter = _colorGrid->GetChildren().begin();
+		iter != _colorGrid->GetChildren().end(); ++iter, ++index)
+	{
+		gui::PlaneFon* plane = static_cast<gui::PlaneFon*>((*iter)->GetChildren().front());
+		const bool available = !menu()->IsNetGame()
+			|| net()->player()->CheckColor(plane->GetMaterial().GetColor());
+		const bool inWindow = index >= _colorCarouselOffset
+			&& index < _colorCarouselOffset + cVehicleShopVisibleColorCount;
+		(*iter)->SetVisible(available && inWindow);
+	}
+	_colorGrid->Reposition();
+	UpdateColorCarouselControls();
+}
+
+void GarageFrame::UpdateColorCarouselControls()
+{
+	const unsigned colorCount = static_cast<unsigned>(_colorGrid->GetChildren().size());
+	const unsigned maxOffset = colorCount > cVehicleShopVisibleColorCount
+		? colorCount - cVehicleShopVisibleColorCount
+		: 0;
+	_colorCarouselOffset = std::min(_colorCarouselOffset, maxOffset);
+	_colorScrollUp->SetVisible(true);
+	_colorScrollDown->SetVisible(true);
+	menu()->SetButtonEnabled(_colorScrollUp, _colorCarouselOffset > 0);
+	menu()->SetButtonEnabled(_colorScrollDown, _colorCarouselOffset < maxOffset);
+	_colorScrollUp->GetFon()->SetAlpha(0.0f);
+	_colorScrollUp->GetSel()->SetAlpha(0.0f);
+	_colorScrollDown->GetFon()->SetAlpha(0.0f);
+	_colorScrollDown->GetSel()->SetAlpha(0.0f);
 }
 
 void GarageFrame::SelectColor(const D3DXCOLOR& value)
@@ -865,62 +1139,27 @@ void GarageFrame::OnShow(bool value)
 		lsl::Vector<Menu::NavElement> navElements;
 
 		UpdateCarList(_carGrid);
+		UpdateShopBalance();
 
 		Cars::const_iterator iter = FindCar(car());
 		if (iter != _cars.end())
 			_carData = *iter;
 
-		int index = 0;
-		std::vector<gui::Widget*> gridItemsLeft;
-		std::vector<gui::Widget*> gridItemsRight;
+		std::vector<gui::Widget*> colorItems;
+		for (gui::Widget::Children::const_iterator iter = _colorGrid->GetChildren().begin();
+			iter != _colorGrid->GetChildren().end(); ++iter)
+			colorItems.push_back(*iter);
 
-		for (gui::Widget::Children::const_iterator iter = _leftColorGrid->GetChildren().begin(); iter != _leftColorGrid->GetChildren().end(); ++iter, ++index)
+		for (size_t index = 0; index < colorItems.size(); ++index)
 		{
-			gridItemsLeft.push_back(*iter);
-			int itemCount = _leftColorGrid->GetChildren().size();
-
-			if (index >= 2)
-			{
-				Menu::NavElement navElement = {gridItemsLeft[index - 1], {_rightColorGrid->GetChildren().front(), _leftArrow, gridItemsLeft[index - 2], gridItemsLeft[index]}, {cVirtualKeyEnd, cVirtualKeyEnd}};
-				navElements.push_back(navElement);
-			}	
-
-			if (index + 1 == itemCount)
-			{
-				if (itemCount >= 2)
-				{
-					Menu::NavElement navElement = {gridItemsLeft[0], {_rightColorGrid->GetChildren().front(), _leftArrow, _menuItems[miBuy], gridItemsLeft[1]}, {cVirtualKeyEnd, cVirtualKeyEnd}};
-					navElements.push_back(navElement);
-				}
-
-				Menu::NavElement navElement2 = {gridItemsLeft[itemCount - 1], {_rightColorGrid->GetChildren().front(), _leftArrow, itemCount >= 2 ? gridItemsLeft[itemCount - 2] : _menuItems[miBuy], _menuItems[miBuy]}, {cVirtualKeyEnd, cVirtualKeyEnd}};
-				navElements.push_back(navElement2);
-			}
-		}
-
-		index = 0;
-		for (gui::Widget::Children::const_iterator iter = _rightColorGrid->GetChildren().begin(); iter != _rightColorGrid->GetChildren().end(); ++iter, ++index)
-		{
-			gridItemsRight.push_back(*iter);
-			int itemCount = _rightColorGrid->GetChildren().size();
-
-			if (index >= 2)
-			{
-				Menu::NavElement navElement = {gridItemsRight[index - 1], {_rightArrow, _leftColorGrid->GetChildren().front(), gridItemsRight[index - 2], gridItemsRight[index]}, {cVirtualKeyEnd, cVirtualKeyEnd}};
-				navElements.push_back(navElement);
-			}	
-
-			if (index + 1 == itemCount)
-			{
-				if (itemCount >= 2)
-				{
-					Menu::NavElement navElement = {gridItemsRight[0], {_rightArrow, _leftColorGrid->GetChildren().front(), _menuItems[miBuy], gridItemsRight[1]}, {cVirtualKeyEnd, cVirtualKeyEnd}};
-					navElements.push_back(navElement);
-				}
-
-				Menu::NavElement navElement2 = {gridItemsRight[itemCount - 1], {_rightArrow, _leftColorGrid->GetChildren().front(), itemCount >= 2 ? gridItemsRight[itemCount - 2] : _menuItems[miBuy], _menuItems[miBuy]}, {cVirtualKeyEnd, cVirtualKeyEnd}};
-				navElements.push_back(navElement2);
-			}
+			gui::Widget* previous = index > 0 ? colorItems[index - 1] : _menuItems[miExit];
+			gui::Widget* next = index + 1 < colorItems.size() ? colorItems[index + 1] : _menuItems[miBuy];
+			Menu::NavElement navElement = {
+				colorItems[index],
+				{_menuItems[miExit], _menuItems[miBuy], previous, next},
+				{cVirtualKeyEnd, cVirtualKeyEnd}
+			};
+			navElements.push_back(navElement);
 		}
 
 		{
@@ -928,15 +1167,7 @@ void GarageFrame::OnShow(bool value)
 			navElements.push_back(navElement);
 		}
 		{
-			Menu::NavElement navElement = {_menuItems[miBuy], {gridItemsLeft[gridItemsLeft.size() - 1], gridItemsRight[gridItemsRight.size() - 1], _leftArrow, _menuItems[miExit]}, {cVirtualKeyEnd, cVirtualKeyEnd}};
-			navElements.push_back(navElement);
-		}
-		{
-			Menu::NavElement navElement = {_leftArrow, {gridItemsLeft[0], _rightArrow, _menuItems[miBuy], _menuItems[miBuy]}, {vkShoulderLeft, cVirtualKeyEnd}};
-			navElements.push_back(navElement);
-		}
-		{
-			Menu::NavElement navElement = {_rightArrow, {_leftArrow, gridItemsRight[0], _menuItems[miBuy], _menuItems[miBuy]}, {vkShoulderRight, cVirtualKeyEnd}};
+			Menu::NavElement navElement = {_menuItems[miBuy], {colorItems.back(), _menuItems[miExit], _menuItems[miExit], _menuItems[miExit]}, {cVirtualKeyEnd, cVirtualKeyEnd}};
 			navElements.push_back(navElement);
 		}
 
@@ -952,38 +1183,250 @@ void GarageFrame::OnShow(bool value)
 
 void GarageFrame::OnAdjustLayout(const D3DXVECTOR2& vpSize)
 {
-	D3DXVECTOR2 size = menu()->GetImageSize(_topPanel->GetMaterial());
-	//23.0f
-	_topPanel->SetSize(size.x, size.y);
-	_topPanel->SetPos(vpSize.x/2, 0.0f);
+	const float topScale = std::min(
+		vpSize.x / cVehicleShopHeaderVisibleWidth,
+		vpSize.y / cVehicleShopHeaderVisibleHeight);
+	_topLayoutScale = topScale;
+	_topPanel->SetSize(D3DXVECTOR2(cVehicleShopHeaderWidth * topScale, cVehicleShopHeaderHeight * topScale));
+	const float headerVisibleCenterX =
+		(cVehicleShopHeaderVisibleLeft + cVehicleShopHeaderVisibleRight) * 0.5f;
+	_topPanel->SetPos(
+		vpSize.x * 0.5f + (cVehicleShopHeaderWidth * 0.5f - headerVisibleCenterX) * topScale,
+		-cVehicleShopHeaderVisibleTop * topScale);
+	_balanceTitle->SetPos(D3DXVECTOR2((780.0f + 136.0f / 2.0f - cVehicleShopHeaderWidth / 2.0f) * topScale,
+		(20.0f + 18.0f / 2.0f) * topScale));
+	_balanceTitle->SetSize(D3DXVECTOR2(136.0f * topScale, 18.0f * topScale));
+	_balanceIcon->SetPos(D3DXVECTOR2((795.0f + 30.0f / 2.0f - cVehicleShopHeaderWidth / 2.0f) * topScale,
+		(37.0f + 20.0f / 2.0f) * topScale));
+	_balanceIcon->SetSize(menu()->StretchImage(_balanceIcon->GetMaterial(),
+		D3DXVECTOR2(30.0f * topScale, 20.0f * topScale), true, false, true, false));
+	_balanceValue->SetPos(D3DXVECTOR2((800.0f + 130.0f / 2.0f - cVehicleShopHeaderWidth / 2.0f) * topScale,
+		(33.0f + 28.0f / 2.0f) * topScale));
+	_balanceValue->SetSize(D3DXVECTOR2(130.0f * topScale, 28.0f * topScale));
+
+	const float scale = std::min(
+		vpSize.x / cVehicleShopCardVisibleWidth,
+		0.45f * vpSize.y / cVehicleShopCardVisibleHeight);
+	_hudLayoutScale = scale;
+	_hudFrame->SetSize(D3DXVECTOR2(cVehicleShopCardWidth * scale, cVehicleShopCardHeight * scale));
+	_hudFrame->SetPos(D3DXVECTOR2(
+		vpSize.x * 0.5f,
+		vpSize.y - (cVehicleShopCardVisibleBottom - cVehicleShopCardHeight * 0.5f) * scale));
 
 	_rightPanel->SetPos(D3DXVECTOR2(vpSize.x + 1, (_topPanel->GetSize().y + vpSize.y - _bottomPanel->GetSize().y + 0.0f)/2.0f));
-	_leftPanel->SetPos(D3DXVECTOR2(-1, (_topPanel->GetSize().y + vpSize.y - _bottomPanel->GetSize().y + 0.0f)/2.0f));
+	const float colorSelectorTop = _topPanel->GetSize().y;
+	const float colorSelectorBottom = _hudFrame->GetPos().y - _hudFrame->GetSize().y * 0.5f;
+	const float colorSelectorAvailableHeight = std::max(
+		colorSelectorBottom - colorSelectorTop - 24.0f, 0.0f);
+	const float colorSelectorScale = std::min(
+		0.36f, colorSelectorAvailableHeight / cVehicleColorSelectorVisibleHeight);
+	_leftPanel->SetSize(D3DXVECTOR2(
+		cVehicleColorSelectorWidth * colorSelectorScale,
+		cVehicleColorSelectorHeight * colorSelectorScale));
+	const float colorSelectorCenterY = (colorSelectorTop + colorSelectorBottom) * 0.5f;
+	_leftPanel->SetPos(D3DXVECTOR2(
+		(cVehicleColorSelectorWidth * 0.5f - cVehicleColorSelectorVisibleLeft) * colorSelectorScale,
+		colorSelectorCenterY));
 	_headerBg->SetPos(D3DXVECTOR2(0.0f, _topPanel->GetSize().y - 5));
-	_moneyBg->SetPos(D3DXVECTOR2(vpSize.x/2 + 1, -_bottomPanel->GetSize().y + 38));
-	_stateBg->SetPos(D3DXVECTOR2(418.0f, -_bottomPanel->GetSize().y + 60));
 
-	_damageBar->SetPos(D3DXVECTOR2(48.0f, 3.0f));
-	_armorBar->SetPos(D3DXVECTOR2(48.0f, 41.0f));
-	_speedBar->SetPos(D3DXVECTOR2(48.0f, 78.0f));
+	_menuItems[miExit]->SetPos(VehicleShopCardCenter(scale, cVehicleShopBackHitRect));
+	_menuItems[miExit]->SetSize(VehicleShopCardSize(scale, cVehicleShopBackHitRect));
+	_menuItems[miBuy]->SetPos(VehicleShopCardCenter(scale, cVehicleShopBuyHitRect));
+	_menuItems[miBuy]->SetSize(VehicleShopCardSize(scale, cVehicleShopBuyHitRect));
 
-	_menuItems[miExit]->SetPos(D3DXVECTOR2(-vpSize.x/2, -_bottomPanel->GetSize().y - 8.0f));
-	_menuItems[miBuy]->SetPos(D3DXVECTOR2(15.0f, -_bottomPanel->GetSize().y));
+	const D3DXVECTOR2 colorCellSize(
+		cVehicleColorSelectorWidth * colorSelectorScale,
+		cVehicleColorSelectorSlotSpacing * colorSelectorScale);
+	_colorGrid->cellSize(colorCellSize);
+	for (gui::Widget::Children::const_iterator iter = _colorGrid->GetChildren().begin();
+		iter != _colorGrid->GetChildren().end(); ++iter)
+	{
+		(*iter)->SetSize(D3DXVECTOR2(
+			cVehicleColorSelectorSlotWidth * colorSelectorScale,
+			cVehicleColorSelectorSlotHeight * colorSelectorScale));
+		if (!(*iter)->GetChildren().empty())
+			(*iter)->GetChildren().front()->SetSize(D3DXVECTOR2(
+				cVehicleColorSelectorSlotWidth * colorSelectorScale,
+				cVehicleColorSelectorSlotHeight * colorSelectorScale));
+	}
+	_colorGrid->SetPos(NullVec2);
+	_colorGrid->Reposition();
+	const float colorArrowOffset = 0.39f * _leftPanel->GetSize().y;
+	const D3DXVECTOR2 colorArrowHitSize(
+		150.0f * colorSelectorScale,
+		110.0f * colorSelectorScale);
+	_colorScrollUp->SetSize(colorArrowHitSize);
+	_colorScrollDown->SetSize(colorArrowHitSize);
+	_colorScrollUp->SetPos(D3DXVECTOR2(0.0f, colorArrowOffset));
+	_colorScrollDown->SetPos(D3DXVECTOR2(0.0f, -colorArrowOffset));
+	UpdateColorCarouselControls();
 
-	_leftArrow->SetPos(D3DXVECTOR2(_leftPanel->GetSize().x + 45.0f, vpSize.y/2));
-	_rightArrow->SetPos(D3DXVECTOR2(vpSize.x - _rightPanel->GetSize().x - 45.0f, vpSize.y/2));
+	const D3DXVECTOR2 nameCenter = VehicleShopCardCenter(scale, cVehicleShopNameRect);
+	_labels[mlCarName]->SetPos(nameCenter);
+	_labels[mlCarName]->SetSize(VehicleShopCardSize(scale, cVehicleShopNameRect));
+	_labels[mlCarInfo]->SetPos(VehicleShopCardCenter(scale, cVehicleShopDescriptionRect));
+	_labels[mlCarInfo]->SetSize(VehicleShopCardSize(scale, cVehicleShopDescriptionRect));
+	_labels[mlPrice]->SetPos(VehicleShopCardCenter(scale, cVehicleShopPriceLabelRect));
+	_labels[mlPrice]->SetSize(VehicleShopCardSize(scale, cVehicleShopPriceLabelRect));
+	_priceUnavailable->SetPos(VehicleShopCardCenter(scale, cVehicleShopPriceValueRect));
+	_priceUnavailable->SetSize(VehicleShopCardSize(scale, cVehicleShopPriceValueRect));
+	_priceText->SetPos(VehicleShopCardCenter(scale, cVehicleShopPriceValueRect));
+	_priceText->SetSize(VehicleShopCardSize(scale, cVehicleShopPriceValueRect));
+	_priceIcon->SetPos(VehicleShopCardCenter(scale, cVehicleShopPriceIconRect));
+	_priceIcon->SetSize(VehicleShopCardSize(scale, cVehicleShopPriceIconRect));
 
-	_leftColorGrid->SetPos(D3DXVECTOR2(-20.0f, 0.0f));
-	_rightColorGrid->SetPos(D3DXVECTOR2(-20.0f, 0.0f));	
-	
-	_labels[mlCarName]->SetPos(D3DXVECTOR2(10.0f, -155.0f));
-	_labels[mlMoney]->SetPos(D3DXVECTOR2(-53.0f, -29.0f));
-	_labels[mlPrice]->SetPos(D3DXVECTOR2(-523.0f, -80.0f));
+	const float performanceRightEdge = vpSize.x;
+	const float performanceLeftLimit = vpSize.x * 0.70f;
+	const float performanceAvailableWidth = performanceRightEdge - performanceLeftLimit;
+	const float performanceScale = std::min(
+		std::min(0.205f * vpSize.x / cVehiclePerformanceCardWidth,
+			0.43f * vpSize.y / cVehiclePerformanceCardHeight),
+		performanceAvailableWidth / cVehiclePerformanceCardWidth);
+	if (performanceScale <= 0.0f)
+		_performanceCard->SetVisible(false);
+	else
+	{
+		_performanceCard->SetVisible(true);
+		const float performanceWidth = cVehiclePerformanceCardWidth * performanceScale;
+		const float performanceHeight = cVehiclePerformanceCardHeight * performanceScale;
+		const float performanceCenterX = performanceRightEdge
+			- (cVehiclePerformanceCardVisibleRight - cVehiclePerformanceCardWidth * 0.5f) * performanceScale;
+		const float performanceCenterY = colorSelectorCenterY;
+		_performanceCard->SetSize(D3DXVECTOR2(performanceWidth, performanceHeight));
+		_performanceCard->SetPos(D3DXVECTOR2(performanceCenterX, performanceCenterY));
 
-	_labels[mlCarInfo]->SetPos(D3DXVECTOR2(0.0f, -60.0f));
-	_labels[mlCarInfo]->SetSize(D3DXVECTOR2(800.0f, 105.0f));
+		for (int i = 0; i < cVehiclePerformanceIconEnd; ++i)
+		{
+			_performanceIcons[i]->SetPos(VehiclePerformanceCardCenter(performanceScale, cVehiclePerformanceIconRects[i]));
+			_performanceIcons[i]->SetSize(D3DXVECTOR2(
+				cVehiclePerformanceIconRects[i].width * performanceScale,
+				cVehiclePerformanceIconRects[i].height * performanceScale));
+		}
+
+		for (int i = 0; i < cVehiclePerformanceLabelEnd; ++i)
+		{
+			_performanceLabels[i]->SetPos(VehiclePerformanceCardCenter(performanceScale, cVehiclePerformanceLabelRects[i]));
+			_performanceLabels[i]->SetSize(D3DXVECTOR2(
+				cVehiclePerformanceLabelRects[i].width * performanceScale,
+				cVehiclePerformanceLabelRects[i].height * performanceScale));
+		}
+
+		const bool compactPerformanceFonts = performanceScale < 0.30f;
+		_performanceLabels[vplHeader]->SetFont(menu()->GetFont(
+			compactPerformanceFonts ? "ShopPerformanceHeaderCompact" : "ShopPerformanceHeader"));
+		for (int i = 0; i < cVehiclePerformanceLabelEnd; ++i)
+		{
+			if (i == vplHeader)
+				continue;
+			const bool isValue = i == vplSpeedValue || i == vplAccelerationValue || i == vplResistanceValue;
+			const char* fontName = isValue
+				? (compactPerformanceFonts ? "ShopPerformanceValueCompact" : "ShopPerformanceValue")
+				: (compactPerformanceFonts ? "ShopPerformanceBodyCompact" : "ShopPerformanceBody");
+			_performanceLabels[i]->SetFont(menu()->GetFont(fontName));
+		}
+
+		for (int i = 0; i < cVehiclePerformanceBarEnd; ++i)
+		{
+			_performanceBars[i]->SetPos(VehiclePerformanceCardCenter(performanceScale, cVehiclePerformanceBarRects[i]));
+			_performanceBars[i]->SetSize(D3DXVECTOR2(
+				cVehiclePerformanceBarRects[i].width * performanceScale,
+				cVehiclePerformanceBarRects[i].height * performanceScale));
+		}
+	}
+
+	UpdateShopPriceText();
+	UpdatePerformanceStats();
 
 	AdjustCarList();
+}
+
+void GarageFrame::UpdateShopBalance()
+{
+	_balanceValue->SetText(FormatShopPrice(player()->GetMoney()));
+}
+
+void GarageFrame::UpdateShopPriceText()
+{
+	if (!car())
+		return;
+
+	if (_carData.locked)
+	{
+		_priceUnavailable->SetVisible(true);
+		_priceText->SetVisible(false);
+		_priceIcon->SetVisible(false);
+	}
+	else
+	{
+		_priceUnavailable->SetVisible(false);
+		_priceText->SetText(FormatShopPrice(garage().GetCarCost(car())));
+		_priceText->SetVisible(true);
+		_priceIcon->SetVisible(true);
+	}
+}
+
+void GarageFrame::UpdatePerformanceStats()
+{
+	if (!car())
+	{
+		for (int i = 0; i < cVehiclePerformanceBarEnd; ++i)
+			_performanceBars[i]->SetProgress(0.0f);
+		for (int i = vplSpeedValue; i < cVehiclePerformanceLabelEnd; i += 2)
+			_performanceLabels[i]->SetText("-");
+		return;
+	}
+
+	Garage& vehicleGarage = garage();
+
+	// Keep the existing garage speed index and 300-point display scale.
+	const float speedFraction = vehicleGarage.GetSpeedSkill(car(), player());
+	_performanceBars[vpbSpeed]->SetProgress(speedFraction);
+	_performanceLabels[vplSpeedValue]->SetText(
+		lsl::StrFmt("%0.0f/%0.0f", speedFraction * 300.0f, 300.0f));
+
+	// The native motor mobility value is torque-based; use its catalog maximum
+	// as the comparison range without changing the vehicle's physics.
+	const float accelerationValue = vehicleGarage.GetMobilitySkill(
+		car(), player(), Player::stMotor, -1);
+	float maxAccelerationValue = 0.0f;
+	for (Garage::Cars::const_iterator iter = vehicleGarage.GetCars().begin();
+		iter != vehicleGarage.GetCars().end(); ++iter)
+	{
+		const float candidate = vehicleGarage.GetMobilitySkill(
+			*iter, NULL, Player::stMotor, Garage::cUpgMaxLevel);
+		if (maxAccelerationValue < candidate)
+			maxAccelerationValue = candidate;
+	}
+	if (maxAccelerationValue > 0.0f)
+	{
+		const float accelerationFraction = lsl::ClampValue(
+			accelerationValue / maxAccelerationValue, 0.0f, 1.0f);
+		_performanceBars[vpbAcceleration]->SetProgress(accelerationFraction);
+		_performanceLabels[vplAccelerationValue]->SetText(
+			lsl::StrFmt("%0.0f/%0.0f", accelerationValue, maxAccelerationValue));
+	}
+	else
+	{
+		_performanceBars[vpbAcceleration]->SetProgress(0.0f);
+		_performanceLabels[vplAccelerationValue]->SetText("-");
+	}
+
+	float resistanceValue = 0.0f;
+	float maxResistanceValue = 0.0f;
+	const float resistanceFraction = vehicleGarage.GetArmorSkill(
+		car(), player(), resistanceValue, maxResistanceValue);
+	if (maxResistanceValue > 0.0f)
+	{
+		_performanceBars[vpbResistance]->SetProgress(
+			lsl::ClampValue(resistanceFraction, 0.0f, 1.0f));
+		_performanceLabels[vplResistanceValue]->SetText(
+			lsl::StrFmt("%0.0f/%0.0f", resistanceValue, maxResistanceValue));
+	}
+	else
+	{
+		_performanceBars[vpbResistance]->SetProgress(0.0f);
+		_performanceLabels[vplResistanceValue]->SetText("-");
+	}
 }
 
 void GarageFrame::OnInvalidate()
@@ -999,43 +1442,61 @@ void GarageFrame::OnInvalidate()
 
 	_raceMenu->carFrame()->SetSlots(NULL, true);
 
-	_labels[mlCarName]->SetText(GetString(!_carData.locked ? car()->GetName() : _SC(svLockedCarName)));
+	std::string carName = car()->GetRecord()->GetName();
+	for (size_t i = 0; i < carName.size(); ++i)
+	{
+		if (carName[i] >= 'a' && carName[i] <= 'z')
+			carName[i] = static_cast<char>(carName[i] - 'a' + 'A');
+	}
+	_labels[mlCarName]->SetText(_carData.locked ? GetString(_SC(svLockedCarName)) : carName);
 	_labels[mlCarInfo]->SetText(GetString(!_carData.locked ? car()->GetDesc() : _SC(svLockedCarInfo)));
-	_labels[mlMoney]->SetText(menu()->FormatCurrency(player()->GetMoney()));
-	_labels[mlPrice]->SetText(!_carData.locked ? menu()->FormatCurrency(car()->GetCost()) : "-");
+	UpdateShopPriceText();
+	UpdatePerformanceStats();
 
 	int carIndex = -1;
 	int i = 0;
-	for (gui::Widget::Children::const_iterator iter = _carGrid->GetChildren().begin(); iter != _carGrid->GetChildren().end(); ++iter, ++i)
+	Cars::const_iterator itemDataIter = _cars.begin();
+	for (gui::Widget::Children::const_iterator iter = _carGrid->GetChildren().begin();
+		iter != _carGrid->GetChildren().end(); ++iter, ++itemDataIter, ++i)
 	{
 		gui::PlaneFon* carPlane = static_cast<gui::PlaneFon*>(*iter);
-		gui::PlaneFon* carBox = static_cast<gui::PlaneFon*>(carPlane->GetChildren().front());
+		gui::PlaneFon* thumbnail = static_cast<gui::PlaneFon*>(carPlane->GetChildren().front());
 
 		bool isSel = carPlane->GetData() == car();
 		if (isSel)
 			carIndex = i;
-		carPlane->GetMaterial().SetColor(isSel ? D3DXCOLOR(255.0f, 150.0f, 0.0f, 255.0f)/255.0f : clrWhite);
-		carBox->GetMaterial().GetSampler().SetTex(isSel ? GetTexture("GUI\\carBoxSel.png") : GetTexture("GUI\\carBox.png"));
-		carBox->GetMaterial().SetBlending(isSel ? gui::Material::bmAdditive : gui::Material::bmTransparency);
+		carPlane->GetMaterial().SetColor(clrWhite);
+		const CarData& itemData = *itemDataIter;
+		const char* slotSprite = isSel
+			? "GUI\\RiffshotShop\\Top\\slot_selected_reconstructed.png"
+			: "GUI\\RiffshotShop\\Top\\slot_normal_reconstructed.png";
+		carPlane->GetMaterial().GetSampler().SetTex(GetTexture(slotSprite));
+		carPlane->GetMaterial().SetBlending(gui::Material::bmTransparency);
+		thumbnail->GetMaterial().SetColor(itemData.locked || !isSel
+			? clrWhite
+			: D3DXCOLOR(0xffffc02e));
+		gui::Widget::Children::const_iterator lockIconIter = carPlane->GetChildren().begin();
+		++lockIconIter;
+		gui::PlaneFon* lockIcon = static_cast<gui::PlaneFon*>(*lockIconIter);
+		lockIcon->SetVisible(itemData.locked);
 	}
 	AdjustCarList();
-
-	_leftArrow->SetVisible(carIndex > 0);
-	_rightArrow->SetVisible(carIndex < (int)_carGrid->GetChildren().size() - 1);
-
-	menu()->SetButtonEnabled(_menuItems[miExit], player()->GetCar().record != NULL);
+	const bool canReturnToPilotSelection = _raceMenu->GetLastState() == RaceMenu::msGamers;
+	const bool canReturn = canReturnToPilotSelection || player()->GetCar().record != NULL;
+	menu()->SetButtonEnabled(_menuItems[miExit], canReturn);
 	menu()->SetButtonEnabled(_menuItems[miBuy], !_carData.locked);
-
-	_raceMenu->UpdateStats(!_carData.locked ? car() : NULL, NULL, _armorBar, _speedBar, _damageBar, _armorBarValue, _damageBarValue, _speedBarValue);
-
 	RefreshColorList();
+	UpdateShopBalance();
 }
 
 bool GarageFrame::OnClick(gui::Widget* sender, const gui::MouseClick& mClick)
 {
 	if (sender == _menuItems[miExit])
 	{
-		_raceMenu->SetState(RaceMenu::msMain);
+		const RaceMenu::State returnState = _raceMenu->GetLastState() == RaceMenu::msGamers
+			? RaceMenu::msGamers
+			: RaceMenu::msMain;
+		_raceMenu->SetState(returnState);
 		return true;
 	}
 
@@ -1060,19 +1521,45 @@ bool GarageFrame::OnClick(gui::Widget* sender, const gui::MouseClick& mClick)
 		return true;
 	}
 
-	if (sender == _leftArrow)
+	gui::Widget* carItem = sender;
+	if (carItem->GetParent() != _carGrid)
 	{
-		PrevCar();
+		gui::Widget* parent = carItem->GetParent();
+		if (parent && parent->GetParent() == _carGrid)
+			carItem = parent;
+	}
+
+	if (carItem->GetParent() == _carGrid)
+	{
+		Garage::Car* selectedCar = static_cast<Garage::Car*>(carItem->GetData());
+		Cars::const_iterator selected = FindCar(selectedCar);
+		if (selected != _cars.end())
+		{
+			if (selected->locked)
+				return true;
+			SelectCar(*selected);
+			return true;
+		}
+	}
+
+	if (sender == _colorScrollUp || sender == _colorScrollDown)
+	{
+		if (sender == _colorScrollUp && _colorCarouselOffset > 0)
+			--_colorCarouselOffset;
+		else if (sender == _colorScrollDown)
+		{
+			const unsigned colorCount = static_cast<unsigned>(_colorGrid->GetChildren().size());
+			const unsigned maxOffset = colorCount > cVehicleShopVisibleColorCount
+				? colorCount - cVehicleShopVisibleColorCount
+				: 0;
+			if (_colorCarouselOffset < maxOffset)
+				++_colorCarouselOffset;
+		}
+		RefreshColorList();
 		return true;
 	}
 
-	if (sender == _rightArrow)
-	{
-		NextCar();
-		return true;
-	}
-
-	if (sender->GetParent() && (sender->GetParent() == _leftColorGrid || sender->GetParent() == _rightColorGrid))
+	if (sender->GetParent() == _colorGrid)
 	{
 		SelectColor(D3DXCOLOR(static_cast<gui::PlaneFon*>(sender->GetChildren().front())->GetMaterial().GetColor()));
 		return true;
@@ -1091,6 +1578,29 @@ bool GarageFrame::OnClick(gui::Widget* sender, const gui::MouseClick& mClick)
 	}
 
 	return false;
+}
+
+void GarageFrame::OnFocusChanged(gui::Widget* sender)
+{
+	if (!sender->IsFocused())
+		return;
+
+	const gui::Widget::Children& colorItems = _colorGrid->GetChildren();
+	unsigned row = 0;
+	for (gui::Widget::Children::const_iterator iter = colorItems.begin();
+		iter != colorItems.end(); ++iter, ++row)
+	{
+		if (*iter != sender)
+			continue;
+
+		if (row < _colorCarouselOffset)
+			_colorCarouselOffset = row;
+		else if (row >= _colorCarouselOffset + cVehicleShopVisibleColorCount)
+			_colorCarouselOffset = row - cVehicleShopVisibleColorCount + 1;
+
+		RefreshColorList();
+		return;
+	}
 }
 
 Garage::Car* GarageFrame::car()
@@ -4390,6 +4900,12 @@ CarFrame* RaceMenu::carFrame()
 SpaceshipFrame* RaceMenu::spaceshipFrame()
 {
 	return _spaceshipFrame;
+}
+
+void RaceMenu::GarageSwitchCar(int direction)
+{
+	if (_garageFrame)
+		_garageFrame->SwitchCar(direction);
 }
 
 }

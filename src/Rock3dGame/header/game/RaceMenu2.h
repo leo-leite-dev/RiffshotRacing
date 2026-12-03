@@ -68,7 +68,7 @@ class GarageFrame: public MenuFrame
 {
 private:
 	enum MenuItem {miExit, miBuy, cMenuItemEnd};
-	enum Label {mlHeader, mlCarName, mlCarInfo, mlMoney, mlPrice, cLabelEnd};
+	enum Label {mlHeader, mlCarName, mlCarInfo, mlPrice, cLabelEnd};
 
 	struct CarData
 	{
@@ -89,24 +89,28 @@ private:
 	gui::Label* _labels[cLabelEnd];
 
 	gui::PlaneFon* _bottomPanel;
+	gui::PlaneFon* _hudFrame;
 	gui::PlaneFon* _topPanel;
 	gui::PlaneFon* _leftPanel;
 	gui::PlaneFon* _rightPanel;
 	gui::PlaneFon* _headerBg;
-	gui::PlaneFon* _moneyBg;
-	gui::PlaneFon* _stateBg;
-	
-	gui::ProgressBar* _speedBar;
-	gui::ProgressBar* _armorBar;
-	gui::ProgressBar* _damageBar;
-	gui::Label* _armorBarValue;
-	gui::Label* _damageBarValue;
-	gui::Label* _speedBarValue;
+	gui::Label* _balanceTitle;
+	gui::PlaneFon* _balanceIcon;
+	gui::Label* _balanceValue;
+	gui::PlaneFon* _priceIcon;
+	gui::Label* _priceText;
+	gui::Label* _priceUnavailable;
+	float _hudLayoutScale;
+	float _topLayoutScale;
+	gui::PlaneFon* _performanceCard;
+	gui::PlaneFon* _performanceIcons[4];
+	gui::Label* _performanceLabels[7];
+	gui::ProgressBar* _performanceBars[3];
 
-	gui::Button* _leftArrow;
-	gui::Button* _rightArrow;
-	gui::Grid* _leftColorGrid;
-	gui::Grid* _rightColorGrid;
+	gui::Button* _colorScrollUp;
+	gui::Button* _colorScrollDown;
+	gui::Grid* _colorGrid;
+	unsigned _colorCarouselOffset;
 	gui::Grid* _carGrid;
 
 	gui::PlaneFon* AddCar(gui::Grid* grid, Garage::Car* car, bool locked);
@@ -118,10 +122,13 @@ private:
 	void NextCar();
 
 	gui::Widget* AddColor(gui::Grid* grid, const D3DXCOLOR& color);
-	void UpdateColorList(gui::Grid* grid, const D3DXCOLOR colors[], unsigned count);
-	void RefreshColorList(gui::Grid* grid, const D3DXCOLOR colors[], unsigned count);
+	void UpdateColorList();
 	void RefreshColorList();
+	void UpdateColorCarouselControls();
 	void SelectColor(const D3DXCOLOR& value);
+	void UpdateShopPriceText();
+	void UpdateShopBalance();
+	void UpdatePerformanceStats();
 
 	void ShowMessage(StringValue message, gui::Widget* sender, const D3DXVECTOR2& slotSize);
 	void ShowAccept(const std::string& message, gui::Widget* sender, const D3DXVECTOR2& slotSize);
@@ -130,6 +137,7 @@ protected:
 	virtual void OnAdjustLayout(const D3DXVECTOR2& vpSize);
 	virtual void OnInvalidate();
 	virtual bool OnClick(gui::Widget* sender, const gui::MouseClick& mClick);	
+	virtual void OnFocusChanged(gui::Widget* sender);
 
 	Garage::Car* car();
 	D3DXCOLOR color();
@@ -137,6 +145,7 @@ public:
 	GarageFrame(Menu* menu, RaceMenu* raceMenu, gui::Widget* parent);
 	virtual ~GarageFrame();
 
+	void SwitchCar(int direction);
 	void OnProcessNetEvent(unsigned id, NetEventData* data);
 };
 
@@ -545,6 +554,8 @@ public:
 
 	CarFrame* carFrame();
 	SpaceshipFrame* spaceshipFrame();
+
+	void GarageSwitchCar(int direction);
 };
 
 }

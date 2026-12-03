@@ -1926,6 +1926,25 @@ void Workshop::LoadLib()
 	DeleteSlots();
 	for (RecordLib::RecordList::const_iterator iter = _lib->GetRecordList().begin(); iter != _lib->GetRecordList().end(); ++iter)
 		AddSlot(*iter);	
+
+	MapObjRec* axelRecord = _race->GetCar("axel");
+	MapObjRec* marauderRecord = _race->GetCar("marauder");
+	if (axelRecord && marauderRecord)
+	{
+		// Axel uses the Marauder's standard setup, but legacy workshop data has
+		// no Axel keys. ApplyMobility otherwise leaves its torque and tire forces at zero.
+		for (Slots::iterator iter = _slots.begin(); iter != _slots.end(); ++iter)
+		{
+			MobilityItem* mobility = (*iter)->GetItem().IsMobilityItem();
+			if (!mobility || mobility->carFuncMap.find(axelRecord) != mobility->carFuncMap.end())
+				continue;
+
+			MobilityItem::CarFuncMap::const_iterator marauderFunc =
+				mobility->carFuncMap.find(marauderRecord);
+			if (marauderFunc != mobility->carFuncMap.end())
+				mobility->carFuncMap.insert(std::make_pair(axelRecord, marauderFunc->second));
+		}
+	}
 }
 
 const RecordLib& Workshop::GetLib()
@@ -2658,6 +2677,33 @@ void Garage::LoadCars()
 			PlaceSlot place;
 			place.active = true;
 			place.show = true;
+			place.pos = D3DXVECTOR3(-0.65f, 0.0f, 0.58f);
+
+			place.items.push_back(&GetShop().GetSlot("bulletGun"));
+			place.defItem = place.items.front().slot;
+			place.lock = true;
+
+			car->SetSlot(Player::stWeapon1, place);
+		}
+	}
+
+	//axel
+	{
+		Car* car = AddCar();
+		car->SetName(_SC(scAxel));
+		car->SetDesc(_SC(scAxelInfo));
+		car->SetRecord(_race->GetDB()->GetRecord(MapObjLib::ctCar, "axel"));
+		car->AddBody(_race->GetMesh("Car\\axel.r3d"), _race->GetTexture("Car\\axel.png"), true);
+		car->SetWheel(_race->GetMesh("Car\\axelWheel.r3d"));
+		car->SetWheels("Data\\Car\\marauderWheel.txt");
+		car->SetCost(0);
+
+		FillStandartSlots(car, "wheel", true, 0, true, true, false, false, false, false);
+
+		{
+			PlaceSlot place;
+			place.active = true;
+			place.show = true;
 			place.pos = D3DXVECTOR3(-0.65f, 0.0f, 0.7f);
 
 			place.items.push_back(&GetShop().GetSlot("bulletGun"));
@@ -2665,7 +2711,7 @@ void Garage::LoadCars()
 			place.lock = true;
 
 			car->SetSlot(Player::stWeapon1, place);
-		}		
+		}
 	}
 
 	//dirtdevil
@@ -3241,6 +3287,15 @@ void Garage::LoadLib()
 
 		SerialFileXML xml;
 		xml.SaveNodeToFile(rootNode, "garage.xml");
+	}
+
+	// garage.xml is a generated cache and can retain the Axel's pre-custom mount point.
+	Car* axel = FindCar("axel");
+	if (axel)
+	{
+		PlaceSlot weaponSlot = axel->GetSlot(Player::stWeapon1);
+		weaponSlot.pos = D3DXVECTOR3(-0.65f, 0.0f, 0.58f);
+		axel->SetSlot(Player::stWeapon1, weaponSlot);
 	}
 }
 

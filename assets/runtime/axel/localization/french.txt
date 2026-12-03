@@ -1,0 +1,2 @@
+scAxel "Axel Ryder"
+scAxelInfo "Une muscle car de survie avec moteur expose, flammes peintes et un enorme aileron. Elle partage le chassis et le comportement du Marauder, mais elle est a vous pour zero."

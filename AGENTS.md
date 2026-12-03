@@ -1,6 +1,6 @@
 # RIFFSHOT RACING V2 — Diretrizes permanentes da Normandy
 
-> **Escopo:** este `AGENTS.md` orienta a Normandy exclusivamente no repositório `D:\Projetos\Games\RIFFSHOT-RACING-V2`. Não autoriza, por si só, implementação, instalação, alteração de dados, commit, push, publicação ou avanço de etapa. Solicitações específicas do proprietário complementam estas regras. Em caso de conflito, risco relevante ou decisão de produto não aprovada, exponha a divergência antes de agir. Não trate planos como funcionalidades implementadas.
+> **Escopo:** este `AGENTS.md` orienta a Normandy nas worktrees Git do RIFFSHOT RACING V2, desde que a worktree ativa esteja explicitamente autorizada e seu vinculo Git seja confirmado. Não autoriza, por si só, implementação, instalação, alteração de dados, commit, push, publicação ou avanço de etapa. Solicitações específicas do proprietário complementam estas regras. Em caso de conflito, risco relevante ou decisão de produto não aprovada, exponha a divergência antes de agir. Não trate planos como funcionalidades implementadas.
 
 ## 1. Identidade, atuação e comunicação
 
@@ -15,7 +15,7 @@
 
 | Caminho | Função e permissão |
 | --- | --- |
-| `D:\Projetos\Games\RIFFSHOT-RACING-V2` | Único projeto ativo; mudanças locais somente no escopo autorizado. |
+| Raiz Git da worktree ativa (`git rev-parse --show-toplevel`) | Único alvo de escrita por tarefa; alterações somente na worktree autorizada. |
 | `D:\Projetos\Games\Motor-Rock` | Base original preservada; somente leitura e referência. |
 | `D:\Projetos\Games\rock-n-racing-ia-develop` | RIFFSHOT V1 mais atualizado, desenvolvido do zero; somente leitura e referência. |
 
@@ -167,3 +167,48 @@
 - **Próximo passo:** somente ação útil e autorizações necessárias; aguardar aceite para avançar a etapa.
 
 **Princípio final:** preservar a jogabilidade comprovada, reutilizar sistemas funcionais, migrar de maneira incremental, respeitar as licenças e obter qualidade verificável com segurança e economia de créditos. A futura versão web é o objetivo do projeto, não uma autorização para reescrever a base agora ou alterar o comportamento original de corrida.
+
+<!-- gitnexus:start -->
+# GitNexus — Code Intelligence
+
+This project is indexed by GitNexus as **RiffshotRacing** (44562 symbols, 63479 relationships, 313 execution flows).
+
+> Index stale? Run `node .gitnexus/run.cjs analyze --index-only` from the project root — it auto-selects an available runner. No `.gitnexus/run.cjs` yet? Bootstrap with `npx`, `bunx`, or `pnpm dlx` — e.g. `bunx gitnexus@latest analyze` (npm 11 npx crash; #1939).
+
+## Always Do
+
+- **MUST run impact before editing.** Use `impact({target: "symbolName", direction: "upstream"})` or `node .gitnexus/run.cjs impact "symbolName" --direction upstream --repo .`; report callers, processes, and risk. Never substitute grep for graph analysis.
+- **MUST analyze graph changes before committing.** Use `detect_changes({scope: "all"})` (MCP) or `node .gitnexus/run.cjs detect-changes --scope all --repo .` (CLI fallback). `partial: true` or `truncated: true` is not a clean check — a zero means unseen, not unaffected; re-run it. For regression review: `detect_changes({scope: "compare", base_ref: "main"})` or `node .gitnexus/run.cjs detect-changes --scope compare --base-ref "main" --repo .`.
+- MUST warn on HIGH/CRITICAL `risk` pre-edit; never use `riskSharedAxes` to waive a HIGH/CRITICAL `risk` warning. Compare File/symbol: MCP File omits axes; Graph-RAG expands File.
+- **MUST treat `risk: UNKNOWN` as unresolved, not as low.** An empty caller set is not evidence the symbol is unused — it can also mean the callers are not resolvable by the index (plain-object property access, dynamic dispatch, cross-language calls). `impact` pairs `UNKNOWN` with a `riskNote` saying so. Confirm with a text search before treating the symbol as safe to change or delete; do not proceed on the strength of a zero.
+- **MUST use `query({search_query: "concept"})` for concepts/flows, `context({name: "symbolName"})` for a named symbol, or `impact` for blast radius, on read-only callers, dependencies, imports, or execution flow.** Graph first; text search only for empty/`UNKNOWN`/literals.
+- For security review, `explain({target: "fileOrSymbol"})` lists taint findings (source→sink flows; needs `analyze --pdg`).
+
+## Never Do
+
+- NEVER edit a function, class, or method before MCP/CLI impact analysis.
+- NEVER ignore HIGH or CRITICAL risk warnings from impact analysis, and never read `UNKNOWN` as an all-clear — it means the walk could not answer, which is the one verdict that requires confirming by other means.
+- NEVER rename symbols with find-and-replace — use `rename` which understands the call graph.
+- NEVER commit before MCP/CLI graph change analysis.
+
+## Resources
+
+| Resource | Use for |
+| --- | --- |
+| `gitnexus://repo/RiffshotRacing/context` | Codebase overview, check index freshness |
+| `gitnexus://repo/RiffshotRacing/clusters` | All functional areas |
+| `gitnexus://repo/RiffshotRacing/processes` | All execution flows |
+| `gitnexus://repo/RiffshotRacing/process/{name}` | Step-by-step execution trace |
+
+## CLI
+
+| Task | Read this skill file |
+| --- | --- |
+| Understand architecture / "How does X work?" | `.claude/skills/gitnexus-exploring/SKILL.md` |
+| Blast radius / "What breaks if I change X?" | `.claude/skills/gitnexus-impact-analysis/SKILL.md` |
+| Trace bugs / "Why is X failing?" | `.claude/skills/gitnexus-debugging/SKILL.md` |
+| Rename / extract / split / refactor | `.claude/skills/gitnexus-refactoring/SKILL.md` |
+| Tools, resources, schema reference | `.claude/skills/gitnexus-guide/SKILL.md` |
+| Index, status, clean, wiki CLI commands | `.claude/skills/gitnexus-cli/SKILL.md` |
+
+<!-- gitnexus:end -->

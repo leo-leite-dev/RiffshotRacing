@@ -21,6 +21,38 @@ endif()
 
 add_executable(${PROJECT_NAME} WIN32 ${SRC_FILES})
 
+set(VEHICLE_SHOP_UI_ASSET_DIR "${CMAKE_SOURCE_DIR}/assets/ui/vehicle-shop")
+set(VEHICLE_SHOP_UI_RUNTIME_DIR "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/Data/GUI/RiffshotShop")
+set(VEHICLE_PERFORMANCE_UI_ASSET_DIR "${VEHICLE_SHOP_UI_ASSET_DIR}/performance")
+set(VEHICLE_PERFORMANCE_UI_RUNTIME_DIR "${VEHICLE_SHOP_UI_RUNTIME_DIR}/Performance")
+set(VEHICLE_SHOP_TOP_ASSET_DIR "${VEHICLE_SHOP_UI_ASSET_DIR}/top")
+set(VEHICLE_SHOP_TOP_RUNTIME_DIR "${VEHICLE_SHOP_UI_RUNTIME_DIR}/Top")
+add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${VEHICLE_SHOP_UI_RUNTIME_DIR}"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "${VEHICLE_SHOP_UI_ASSET_DIR}/vehicle_shop_bottom_card.png"
+        "${VEHICLE_SHOP_UI_RUNTIME_DIR}"
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+        "${VEHICLE_PERFORMANCE_UI_ASSET_DIR}"
+        "${VEHICLE_PERFORMANCE_UI_RUNTIME_DIR}"
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${VEHICLE_SHOP_TOP_RUNTIME_DIR}"
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+        "${VEHICLE_SHOP_TOP_ASSET_DIR}"
+        "${VEHICLE_SHOP_TOP_RUNTIME_DIR}"
+    VERBATIM
+)
+
+# Riffshot vehicle runtime assets
+add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+        "${VEHICLE_SHOP_UI_ASSET_DIR}/color-selector"
+        "${VEHICLE_SHOP_UI_RUNTIME_DIR}/ColorSelector"
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+        "${CMAKE_SOURCE_DIR}/assets/runtime/axel/Data"
+        "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/Data"
+    VERBATIM
+)
+
 target_include_directories(${PROJECT_NAME} PRIVATE
     ${CMAKE_SOURCE_DIR}/src/LexStd/header
     ${CMAKE_SOURCE_DIR}/src/MathLib/header
@@ -34,7 +66,18 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
 )
 
 if (MSVC)
-    target_include_directories(${PROJECT_NAME} PRIVATE
+    # Riffshot vehicle runtime assets
+add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+        "${VEHICLE_SHOP_UI_ASSET_DIR}/color-selector"
+        "${VEHICLE_SHOP_UI_RUNTIME_DIR}/ColorSelector"
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+        "${CMAKE_SOURCE_DIR}/assets/runtime/axel/Data"
+        "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/Data"
+    VERBATIM
+)
+
+target_include_directories(${PROJECT_NAME} PRIVATE
         ${CMAKE_SOURCE_DIR}/extern/directx/include
     )
     target_link_libraries(${PROJECT_NAME} PRIVATE

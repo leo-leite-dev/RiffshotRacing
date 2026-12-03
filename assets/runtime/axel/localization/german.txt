@@ -1,0 +1,2 @@
+scAxel "Axel Ryder"
+scAxelInfo "Ein Survival-Muskelauto mit freiliegendem Motor, gemalten Flammen und einem riesigen Heckfluegel. Es nutzt das Chassis und Fahrverhalten des Marauder, kostet aber null."
