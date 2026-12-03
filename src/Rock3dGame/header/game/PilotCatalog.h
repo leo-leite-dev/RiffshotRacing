@@ -32,6 +32,9 @@ struct PilotProfile
 	std::string name;
 	std::string vehicleId; // Intencionalmente vazio até a apresentação de veículos da etapa 5.
 	std::string originId;
+	std::string skillTitle;
+	std::string skillDescription;
+	std::string skillVideoPath; // Reservado para o vídeo demonstrativo futuro.
 	// Compatibility artwork for the existing interim menu only; no V1 asset is loaded.
 	std::string legacyPlanetTexture;
 	std::string legacyPortraitTexture;
@@ -41,7 +44,7 @@ struct PilotProfile
 	int gamerId;
 };
 
-static const unsigned cPilotCatalogVersion = 2;
+static const unsigned cPilotCatalogVersion = 3;
 
 const std::vector<PilotProfile>& GetPilotCatalog();
 const PilotProfile* FindPilotById(const std::string& id);

@@ -2,8 +2,13 @@
 #include "game/Menu.h"
 
 #include "game/PilotCatalog.h"
+#include "game/PilotSkillVideoHost.h"
 #include "game/RaceMenu2.h"
 #include "game/World.h"
+
+#include <cmath>
+#include <fstream>
+#include <sstream>
 
 namespace r3d
 {
@@ -18,23 +23,182 @@ namespace
 {
 
 const char* const cPilotSelectionBackground = "..\\..\\..\\assets\\ui\\character-selection\\character-selection-background.png";
+const char* const cPilotSelectionBackgroundFill = "..\\..\\..\\assets\\ui\\character-selection\\backgraound_all.png";
 const char* const cPlayerLabel = "..\\..\\..\\assets\\ui\\character-selection\\player-label-01.png";
-const char* const cPilotArrowLeftGlow = "..\\..\\..\\assets\\ui\\character-selection\\pilot-arrow-left-glow.png";
-const char* const cPilotArrowRightGlow = "..\\..\\..\\assets\\ui\\character-selection\\pilot-arrow-right-glow.png";
+const char* const cPilotArrowLeftAtlas = "..\\..\\..\\assets\\ui\\character-selection\\pilot-arrow-left-atlas.png";
+const char* const cPilotArrowRightAtlas = "..\\..\\..\\assets\\ui\\character-selection\\pilot-arrow-right-atlas.png";
 const char* const cPilotNameplates = "..\\..\\..\\assets\\ui\\character-selection\\pilot-nameplates-corrected.png";
 const char* const cPilotSelectHero = "..\\..\\..\\assets\\ui\\character-selection\\select-hero.png";
+const char* const cPilotSelectHeroAtlas = "..\\..\\..\\assets\\ui\\character-selection\\select-hero-animation.png";
+const char* const cPilotPortraitFrame = "..\\..\\..\\assets\\ui\\character-selection\\pilot-portrait-frame.png";
 const char* const cPilotPortraitRoot = "..\\..\\..\\assets\\ui\\character-selection\\portraits\\";
 const char* const cPilotPortraitBackgroundRoot = "..\\..\\..\\assets\\ui\\character-selection\\backgrounds\\";
+const char* const cPilotSkillIconRoot = "..\\..\\..\\assets\\ui\\character-selection\\skill-icons\\";
+const char* const cPilotSkillGlowAtlas = "..\\..\\..\\assets\\ui\\character-selection\\skill-icon-glow-atlas.png";
+const char* const cPilotSkillInfoIcon = "..\\..\\..\\assets\\ui\\character-selection\\skill-info.png";
+const char* const cPilotSkillModalFrame = "..\\..\\..\\assets\\ui\\character-selection\\skill-modal-frame.png";
+const unsigned cPilotSkillGlowColumns = 8;
+const unsigned cPilotSkillGlowRows = 4;
+const unsigned cPilotSkillGlowFrameCount = cPilotSkillGlowColumns * cPilotSkillGlowRows;
+const float cPilotSkillGlowFrameDurationMs = 40.0f;
 const unsigned cPilotNameplateSheetWidth = 2172;
 const unsigned cPilotNameplateSheetHeight = 724;
 const float cPilotNameplateMaxWidth = 560.0f;
 const float cPilotNameplateMaxHeight = 70.0f;
 const float cPilotNameplateMaxSourceWidth = 647.0f;
 const float cPilotNameplateSourceHeight = 86.0f;
+const float cPilotPlanetRotationPeriodSeconds = 30.0f;
+const float cPilotPlanetPreviewTiltRadians = 5.0f * D3DX_PI / 36.0f;
+const float cPilotPlanetPolarAxisY = 0.9063077870f;
+const float cPilotPlanetPolarAxisZ = 0.4226182617f;
+const float cPilotPlanetViewportWidth = 480.0f;
+const float cPilotPlanetViewportHeight = 480.0f;
+const float cPilotVehicleViewportWidth = 580.0f;
+const float cPilotVehicleViewportHeight = 330.0f;
+const float cNeonKiraPlanetOpacity = 0.65f;
 // Per-artwork factors normalize the visible letter height to the DRAK MARÉ reference.
 const float cPilotNameplateVisibleHeightScale[9] = {
 	0.85f, 0.87f, 0.84f, 0.85f, 0.85f, 0.89f, 0.86f, 0.85f, 1.0f
 };
+
+enum PilotArrowAnimation
+{
+	paaIdle,
+	paaHoverEnter,
+	paaHoverExit,
+	paaPressFromIdle,
+	paaPressFromHover,
+	paaReleaseToIdle,
+	paaReleaseToHover,
+	paaHoverHold
+};
+
+struct PilotArrowAtlasFrame
+{
+	unsigned x;
+	unsigned y;
+};
+
+struct PilotArrowAnimationFrame
+{
+	unsigned frame;
+	unsigned durationMs;
+};
+
+struct PilotArrowAnimationSequence
+{
+	const PilotArrowAnimationFrame* frames;
+	unsigned count;
+};
+
+const unsigned cPilotArrowAtlasSize = 1024;
+const unsigned cPilotArrowFrameSizeX = 224;
+const unsigned cPilotArrowFrameSizeY = 160;
+const PilotArrowAtlasFrame cPilotArrowFrames[] = {
+	{0, 0}, {224, 0}, {448, 0}, {672, 0}, {0, 160}, {224, 160}, {448, 160},
+	{672, 160}, {0, 320}, {224, 320}, {448, 320}, {672, 320}, {0, 480},
+	{224, 480}, {448, 480}, {672, 480}, {0, 640}, {224, 640}, {448, 640},
+	{672, 640}, {0, 800}, {224, 800}, {448, 800}
+};
+
+const PilotArrowAnimationFrame cPilotArrowHoverEnter[] = {
+	{1, 25}, {2, 25}, {3, 25}, {4, 25}, {5, 25}, {6, 25}
+};
+const PilotArrowAnimationFrame cPilotArrowHoverExit[] = {
+	{5, 25}, {4, 25}, {3, 25}, {2, 25}, {1, 25}, {0, 25}
+};
+const PilotArrowAnimationFrame cPilotArrowPressFromIdle[] = {
+	{7, 20}, {8, 20}, {9, 25}, {10, 45}
+};
+const PilotArrowAnimationFrame cPilotArrowPressFromHover[] = {
+	{11, 20}, {12, 20}, {13, 25}, {14, 45}
+};
+const PilotArrowAnimationFrame cPilotArrowReleaseToIdle[] = {
+	{15, 25}, {16, 25}, {17, 25}, {18, 25}
+};
+const PilotArrowAnimationFrame cPilotArrowReleaseToHover[] = {
+	{19, 25}, {20, 25}, {21, 25}, {22, 25}
+};
+
+PilotArrowAnimationSequence GetPilotArrowAnimationSequence(int animation)
+{
+	switch (animation)
+	{
+	case paaHoverEnter:
+		return PilotArrowAnimationSequence{cPilotArrowHoverEnter, ARRAY_LENGTH(cPilotArrowHoverEnter)};
+	case paaHoverExit:
+		return PilotArrowAnimationSequence{cPilotArrowHoverExit, ARRAY_LENGTH(cPilotArrowHoverExit)};
+	case paaPressFromIdle:
+		return PilotArrowAnimationSequence{cPilotArrowPressFromIdle, ARRAY_LENGTH(cPilotArrowPressFromIdle)};
+	case paaPressFromHover:
+		return PilotArrowAnimationSequence{cPilotArrowPressFromHover, ARRAY_LENGTH(cPilotArrowPressFromHover)};
+	case paaReleaseToIdle:
+		return PilotArrowAnimationSequence{cPilotArrowReleaseToIdle, ARRAY_LENGTH(cPilotArrowReleaseToIdle)};
+	case paaReleaseToHover:
+		return PilotArrowAnimationSequence{cPilotArrowReleaseToHover, ARRAY_LENGTH(cPilotArrowReleaseToHover)};
+	default:
+		return PilotArrowAnimationSequence{NULL, 0};
+	}
+}
+
+enum PilotSelectHeroAnimation
+{
+	pshaIdle,
+	pshaHoverEnter,
+	pshaHoverExit,
+	pshaConfirmFromIdle,
+	pshaConfirmFromHover,
+	pshaHoverHold
+};
+
+struct PilotSelectHeroAtlasFrame
+{
+	unsigned x;
+	unsigned y;
+};
+
+const unsigned cPilotSelectHeroAtlasSize = 2048;
+const unsigned cPilotSelectHeroFrameSizeX = 768;
+const unsigned cPilotSelectHeroFrameSizeY = 256;
+const PilotSelectHeroAtlasFrame cPilotSelectHeroFrames[] = {
+	{0, 0}, {768, 0}, {0, 256}, {768, 256}, {0, 512}, {768, 512},
+	{0, 768}, {768, 768}, {0, 1024}, {768, 1024}, {0, 1280}, {768, 1280},
+	{0, 1536}, {768, 1536}, {0, 1792}
+};
+
+const PilotArrowAnimationFrame cPilotSelectHeroHoverEnter[] = {
+	{1, 25}, {2, 25}, {3, 25}, {4, 25}, {5, 25}, {6, 25}
+};
+const PilotArrowAnimationFrame cPilotSelectHeroHoverExit[] = {
+	{5, 25}, {4, 25}, {3, 25}, {2, 25}, {1, 25}, {0, 25}
+};
+const PilotArrowAnimationFrame cPilotSelectHeroConfirmFromIdle[] = {
+	{7, 20}, {9, 20}, {10, 20}, {11, 50}, {10, 20},
+	{9, 70}, {10, 20}, {11, 50}, {10, 20}, {9, 50},
+	{12, 25}, {13, 25}, {14, 25}, {0, 25}, {0, 160}
+};
+const PilotArrowAnimationFrame cPilotSelectHeroConfirmFromHover[] = {
+	{8, 20}, {9, 20}, {10, 20}, {11, 50}, {10, 20},
+	{9, 70}, {10, 20}, {11, 50}, {10, 20}, {9, 50},
+	{12, 25}, {13, 25}, {14, 25}, {0, 25}, {0, 160}
+};
+
+PilotArrowAnimationSequence GetPilotSelectHeroAnimationSequence(int animation)
+{
+	switch (animation)
+	{
+	case pshaHoverEnter:
+		return PilotArrowAnimationSequence{cPilotSelectHeroHoverEnter, ARRAY_LENGTH(cPilotSelectHeroHoverEnter)};
+	case pshaHoverExit:
+		return PilotArrowAnimationSequence{cPilotSelectHeroHoverExit, ARRAY_LENGTH(cPilotSelectHeroHoverExit)};
+	case pshaConfirmFromIdle:
+		return PilotArrowAnimationSequence{cPilotSelectHeroConfirmFromIdle, ARRAY_LENGTH(cPilotSelectHeroConfirmFromIdle)};
+	case pshaConfirmFromHover:
+		return PilotArrowAnimationSequence{cPilotSelectHeroConfirmFromHover, ARRAY_LENGTH(cPilotSelectHeroConfirmFromHover)};
+	default:
+		return PilotArrowAnimationSequence{NULL, 0};
+	}
+}
 
 struct PilotAtlasCrop
 {
@@ -51,16 +215,59 @@ const PilotAtlasCrop cPilotNameplateCrops[9] = {
 	{45, 586, 633, 86}, {782, 586, 607, 86}, {1558, 586, 504, 86}
 };
 
-std::string PilotPlanetPath(const PilotProfile& pilot)
+bool PilotHasVehicleModel(const PilotProfile& pilot)
 {
-	if (pilot.originId == "voltaris")
-		return "..\\..\\..\\assets\\ui\\character-selection\\planets\\voltaris-globe.png";
-	return "..\\..\\..\\assets\\ui\\character-selection\\planets\\" + pilot.id + "-planet.png";
+	return pilot.id == "axel-ryder" || pilot.id == "brok-thorn" ||
+		pilot.id == "leonard-lyon" || pilot.id == "neon-kira";
 }
+
+std::string PilotPlanetAssetRoot(const PilotProfile& pilot)
+{
+	return "..\\..\\..\\assets\\ui\\character-selection\\planets3d\\" + pilot.id + "\\";
+}
+
+std::string PilotPlanetFileRoot(const PilotProfile& pilot)
+{
+	return "..\\..\\assets\\ui\\character-selection\\planets3d\\" + pilot.id + "\\";
+}
+
+std::string PilotVehicleAssetRoot(const PilotProfile& pilot)
+{
+	return "..\\..\\..\\assets\\ui\\character-selection\\vehicles3d\\" + pilot.id + "\\";
+}
+
+std::string PilotVehicleFileRoot(const PilotProfile& pilot)
+{
+	return "..\\..\\assets\\ui\\character-selection\\vehicles3d\\" + pilot.id + "\\";
+}
+
+const char* const cPilotDisplayPlatformAssetRoot =
+	"..\\..\\..\\assets\\ui\\character-selection\\platform3d\\display-platform\\";
+const char* const cPilotDisplayPlatformFileRoot =
+	"..\\..\\assets\\ui\\character-selection\\platform3d\\display-platform\\";
 
 std::string PilotPortraitPath(const PilotProfile& pilot)
 {
-	return std::string(cPilotPortraitRoot) + pilot.id + ".png";
+	const std::string portraitId = pilot.id == "drax-mare" ? "drak-mare" : pilot.id;
+	return std::string(cPilotPortraitRoot) + portraitId + ".png";
+}
+
+std::string PilotSkillIconPath(const PilotProfile& pilot)
+{
+	return std::string(cPilotSkillIconRoot) + pilot.id + ".png";
+}
+
+DWORD ApplyPointColorFactor(DWORD color, const D3DXCOLOR& factor)
+{
+	const float alpha = static_cast<float>((color >> 24) & 0xff) * factor.a;
+	const float red = static_cast<float>((color >> 16) & 0xff) * factor.r;
+	const float green = static_cast<float>((color >> 8) & 0xff) * factor.g;
+	const float blue = static_cast<float>(color & 0xff) * factor.b;
+	return D3DCOLOR_ARGB(
+		static_cast<BYTE>(std::min(255.0f, alpha) + 0.5f),
+		static_cast<BYTE>(std::min(255.0f, red) + 0.5f),
+		static_cast<BYTE>(std::min(255.0f, green) + 0.5f),
+		static_cast<BYTE>(std::min(255.0f, blue) + 0.5f));
 }
 
 std::string PilotPortraitBackgroundPath(const PilotProfile& pilot)
@@ -271,6 +478,54 @@ int PilotCatalogIndexByGamerId(int gamerId)
 }
 
 }
+
+struct PilotPlanetScene
+{
+	enum Property {ppTranslation, ppRotation, ppScale};
+	struct Key
+	{
+		float time;
+		D3DXVECTOR4 value;
+	};
+	struct Channel
+	{
+		unsigned node;
+		Property property;
+		bool loop;
+		bool step;
+		float start;
+		float end;
+		float period;
+		std::vector<Key> keys;
+	};
+
+	gui::Dummy3d* sceneRoot;
+	gui::Dummy3d* spinRoot;
+	gui::Dummy3d* transformRoot;
+	bool vehicle;
+	std::vector<gui::Dummy3d*> nodes;
+	double elapsed;
+
+	PilotPlanetScene(bool isVehicle): sceneRoot(NULL), spinRoot(NULL), transformRoot(NULL),
+		vehicle(isVehicle), elapsed(0.0) {}
+
+	void Advance(float deltaTime)
+	{
+		elapsed += std::max(deltaTime, 0.0f);
+		if (spinRoot)
+		{
+			// The preview is drawn in the GUI XY plane, so the displayed axial
+			// rotation must use Y (not the game's world Z-up axis).
+		const float angle = static_cast<float>(fmod(elapsed * (2.0 * D3DX_PI / cPilotPlanetRotationPeriodSeconds), 2.0 * D3DX_PI));
+		D3DXQUATERNION rotation;
+		const D3DXVECTOR3 polarAxis = vehicle
+			? D3DXVECTOR3(0.0f, 1.0f, 0.0f)
+			: D3DXVECTOR3(0.0f, cPilotPlanetPolarAxisY, cPilotPlanetPolarAxisZ);
+			D3DXQuaternionRotationAxis(&rotation, &polarAxis, angle);
+			spinRoot->SetRot(rotation);
+		}
+	}
+};
 
 CarFrame::CarFrame(Menu* menu, RaceMenu* raceMenu, gui::Widget* parent): MenuFrame(menu, parent), _raceMenu(raceMenu), _car(NULL), _carMapObj(NULL), _camStyle(cCamStyleEnd)
 {
@@ -2706,34 +2961,528 @@ void WorkshopFrame::OnProcessEvent(unsigned id, EventData* data)
 
 
 
+PilotPlanetScene* GamersFrame::CreatePilotPlanetScene(int pilotIndex, bool vehicle)
+{
+	const std::vector<PilotProfile>& pilots = GetPilotCatalog();
+	if (pilotIndex < 0 || pilotIndex >= static_cast<int>(pilots.size()) || pilots[pilotIndex].id == "rox-z7")
+		return NULL;
+
+	const PilotProfile& pilot = pilots[pilotIndex];
+	if (vehicle && !PilotHasVehicleModel(pilot))
+		return NULL;
+	const std::string directory = vehicle ? PilotVehicleAssetRoot(pilot) : PilotPlanetAssetRoot(pilot);
+	const std::string fileDirectory = vehicle ? PilotVehicleFileRoot(pilot) : PilotPlanetFileRoot(pilot);
+	const std::string manifestPath = fileDirectory + pilot.id + ".planet";
+	std::ifstream input(manifestPath.c_str());
+	if (!input)
+		throw lsl::Error("pilot planet manifest not found: " + manifestPath);
+
+	std::string token;
+	int version = 0;
+	input >> token >> version;
+	if (!input || token != "PILOTPLANET" || version != 1)
+		throw lsl::Error("unsupported pilot planet manifest: " + manifestPath);
+
+	std::string manifestPilot;
+	input >> token >> manifestPilot;
+	if (!input || token != "ID" || manifestPilot != pilot.id)
+		throw lsl::Error("pilot id mismatch in planet manifest: " + manifestPath);
+
+	D3DXVECTOR3 center;
+	float fitScale = 1.0f;
+	int sourceSpin = 0;
+	input >> token >> center.x >> center.y >> center.z;
+	if (!input || token != "CENTER")
+		throw lsl::Error("invalid center in pilot planet manifest: " + manifestPath);
+	input >> token >> fitScale;
+	if (!input || token != "FIT" || fitScale <= 0.0f)
+		throw lsl::Error("invalid scale in pilot planet manifest: " + manifestPath);
+	input >> token >> sourceSpin;
+	if (!input || token != "SOURCESPIN")
+		throw lsl::Error("invalid spin mode in pilot planet manifest: " + manifestPath);
+	(void)sourceSpin;
+	// Keep reading the legacy flag, but never use imported spin/scale/translation
+	// channels for the selection preview. The scene root owns its fixed 30s turn.
+
+	struct NodeRecord
+	{
+		int parent;
+		D3DXVECTOR3 pos;
+		D3DXQUATERNION rot;
+		D3DXVECTOR3 scale;
+	};
+	struct MaterialRecord
+	{
+		std::string baseImage;
+		std::string emissiveImage;
+		D3DXCOLOR color;
+		D3DXCOLOR emissive;
+		std::string alphaMode;
+		float alphaCutoff;
+		bool doubleSided;
+		float emissiveStrength;
+	};
+	struct PrimitiveRecord
+	{
+		unsigned node;
+		std::string kind;
+		std::string filename;
+		int material;
+	};
+
+	unsigned nodeCount = 0;
+	input >> token >> nodeCount;
+	if (!input || token != "NODECOUNT" || nodeCount == 0)
+		throw lsl::Error("invalid nodes in pilot planet manifest: " + manifestPath);
+	std::vector<NodeRecord> nodeRecords(nodeCount);
+	for (unsigned i = 0; i < nodeCount; ++i)
+	{
+		unsigned index = 0;
+		NodeRecord& node = nodeRecords[i];
+		input >> token >> index >> node.parent
+			>> node.pos.x >> node.pos.y >> node.pos.z
+			>> node.rot.x >> node.rot.y >> node.rot.z >> node.rot.w
+			>> node.scale.x >> node.scale.y >> node.scale.z;
+		if (!input || token != "NODE" || index != i || node.parent >= static_cast<int>(nodeCount))
+			throw lsl::Error("invalid node record in pilot planet manifest: " + manifestPath);
+	}
+
+	unsigned materialCount = 0;
+	input >> token >> materialCount;
+	if (!input || token != "MATERIALCOUNT")
+		throw lsl::Error("invalid materials in pilot planet manifest: " + manifestPath);
+	std::vector<MaterialRecord> materials(materialCount);
+	for (unsigned i = 0; i < materialCount; ++i)
+	{
+		unsigned index = 0;
+		MaterialRecord& material = materials[i];
+		float metallic = 0.0f, roughness = 1.0f;
+		int doubleSided = 0;
+		input >> token >> index >> material.baseImage >> material.emissiveImage;
+		std::string normalImage, metallicImage, occlusionImage;
+		input >> normalImage >> metallicImage >> occlusionImage
+			>> material.color.r >> material.color.g >> material.color.b >> material.color.a
+			>> material.emissive.r >> material.emissive.g >> material.emissive.b
+			>> material.alphaMode >> material.alphaCutoff >> doubleSided >> metallic >> roughness >> material.emissiveStrength;
+		if (!input || token != "MATERIAL" || index != i)
+			throw lsl::Error("invalid material record in pilot planet manifest: " + manifestPath);
+		material.doubleSided = doubleSided != 0;
+	}
+
+	unsigned primitiveCount = 0;
+	input >> token >> primitiveCount;
+	if (!input || token != "PRIMITIVECOUNT")
+		throw lsl::Error("invalid primitives in pilot planet manifest: " + manifestPath);
+	std::vector<PrimitiveRecord> primitives(primitiveCount);
+	for (unsigned i = 0; i < primitiveCount; ++i)
+	{
+		PrimitiveRecord& primitive = primitives[i];
+		input >> token >> primitive.node >> primitive.kind >> primitive.filename >> primitive.material;
+		if (!input || token != "PRIMITIVE" || primitive.node >= nodeCount ||
+			primitive.material >= static_cast<int>(materialCount))
+			throw lsl::Error("invalid primitive record in pilot planet manifest: " + manifestPath);
+	}
+
+	unsigned channelCount = 0;
+	input >> token >> channelCount;
+	if (!input || token != "CHANNELCOUNT")
+		throw lsl::Error("invalid animation channels in pilot planet manifest: " + manifestPath);
+	std::vector<PilotPlanetScene::Channel> channels(channelCount);
+	for (unsigned i = 0; i < channelCount; ++i)
+	{
+		PilotPlanetScene::Channel& channel = channels[i];
+		std::string property, interpolation, mode;
+		unsigned width = 0, keyCount = 0;
+		input >> token >> channel.node >> property >> interpolation >> mode
+			>> channel.start >> channel.end >> channel.period >> width >> keyCount;
+		if (!input || token != "CHANNEL" || channel.node >= nodeCount || width < 3 || width > 4)
+			throw lsl::Error("invalid animation channel in pilot planet manifest: " + manifestPath);
+		if (property == "translation") channel.property = PilotPlanetScene::ppTranslation;
+		else if (property == "rotation") channel.property = PilotPlanetScene::ppRotation;
+		else if (property == "scale") channel.property = PilotPlanetScene::ppScale;
+		else throw lsl::Error("unsupported pilot planet animation property: " + property);
+		channel.loop = mode == "LOOP";
+		channel.step = interpolation == "STEP";
+		channel.keys.resize(keyCount);
+		for (unsigned keyIndex = 0; keyIndex < keyCount; ++keyIndex)
+		{
+			PilotPlanetScene::Key& key = channel.keys[keyIndex];
+			input >> token >> key.time >> key.value.x >> key.value.y >> key.value.z;
+			key.value.w = 1.0f;
+			if (width == 4)
+				input >> key.value.w;
+			if (!input || token != "KEY")
+				throw lsl::Error("invalid animation key in pilot planet manifest: " + manifestPath);
+		}
+	}
+
+	input >> token;
+	if (!input || token != "END")
+		throw lsl::Error("incomplete pilot planet manifest: " + manifestPath);
+
+	ResourceManager* resources = menu()->GetGame()->GetWorld()->GetResManager();
+	for (unsigned material = 0; material < materials.size(); ++material)
+	{
+		const MaterialRecord& record = materials[material];
+		const std::string imageFiles[] = {record.baseImage, record.emissiveImage};
+		for (unsigned image = 0; image < ARRAY_LENGTH(imageFiles); ++image)
+		{
+			if (imageFiles[image] != "-")
+			{
+				const std::string imageName = directory + imageFiles[image];
+				if (!resources->GetImageLib().Find(imageName))
+					resources->GetImageLib().LoadImage(imageName, 1, false, false, -1, true);
+			}
+		}
+	}
+	for (std::vector<PrimitiveRecord>::const_iterator primitive = primitives.begin(); primitive != primitives.end(); ++primitive)
+		if (primitive->kind == "MESH" || primitive->kind == "EMISSIVE")
+		{
+			const std::string meshName = directory + primitive->filename;
+			if (!resources->GetMeshLib().Find(meshName))
+				resources->GetMeshLib().LoadMesh(meshName, false, false, false);
+		}
+
+	gui::ViewPort3d* viewport = vehicle ? _vehicleViewport : _planetViewport;
+	gui::Context& context = viewport->GetBox()->GetContext();
+	PilotPlanetScene* scene = new PilotPlanetScene(vehicle);
+	try
+	{
+		scene->sceneRoot = context.CreateDummy3d();
+		viewport->GetBox()->InsertChild(scene->sceneRoot);
+		scene->spinRoot = context.CreateDummy3d();
+		scene->sceneRoot->InsertChild(scene->spinRoot);
+		scene->transformRoot = context.CreateDummy3d();
+		scene->spinRoot->InsertChild(scene->transformRoot);
+		D3DXQUATERNION coordinateRotation;
+		if (vehicle)
+			D3DXQuaternionIdentity(&coordinateRotation);
+		else
+		{
+			D3DXQuaternionIdentity(&coordinateRotation);
+			const D3DXVECTOR3 previewTiltAxis(1.0f, 0.0f, 0.0f);
+			D3DXQuaternionRotationAxis(&coordinateRotation, &previewTiltAxis, cPilotPlanetPreviewTiltRadians);
+		}
+		const float previewScale = fitScale * (vehicle ? 1.2f : 1.0f);
+		scene->transformRoot->SetScale(D3DXVECTOR3(previewScale, previewScale, previewScale));
+		scene->transformRoot->SetRot(coordinateRotation);
+		scene->transformRoot->SetPos(D3DXVECTOR3(
+			-center.x * previewScale,
+			-center.y * previewScale,
+			-center.z * previewScale));
+
+		scene->nodes.resize(nodeCount);
+		for (unsigned i = 0; i < nodeCount; ++i)
+		{
+			const NodeRecord& record = nodeRecords[i];
+			gui::Dummy3d* node = context.CreateDummy3d();
+			node->SetPos(record.pos);
+			node->SetRot(record.rot);
+			node->SetScale(record.scale);
+			scene->nodes[i] = node;
+		}
+		std::vector<unsigned> hierarchyOrder;
+		if (pilot.id == "drax-mare" && nodeCount == 14)
+		{
+			// The source lists its blended atmosphere branch before the opaque
+			// Earth surface. Draw the surface first so the GUI Z buffer cannot
+			// hide it behind the transparent shell.
+			const unsigned draxRenderOrder[] = {
+				0, 1, 2, 3, 4, 5, 8, 6, 7, 9, 10, 11, 12, 13
+			};
+			hierarchyOrder.assign(draxRenderOrder, draxRenderOrder + ARRAY_LENGTH(draxRenderOrder));
+		}
+		else
+		{
+			for (unsigned i = 0; i < nodeCount; ++i)
+				hierarchyOrder.push_back(i);
+		}
+
+		for (std::vector<unsigned>::const_iterator nodeIndex = hierarchyOrder.begin();
+			nodeIndex != hierarchyOrder.end(); ++nodeIndex)
+		{
+			const int parent = nodeRecords[*nodeIndex].parent;
+			if (parent >= 0)
+				scene->nodes[parent]->InsertChild(scene->nodes[*nodeIndex]);
+			else
+				scene->transformRoot->InsertChild(scene->nodes[*nodeIndex]);
+		}
+
+		for (std::vector<PrimitiveRecord>::const_iterator primitive = primitives.begin(); primitive != primitives.end(); ++primitive)
+		{
+			const MaterialRecord* material = primitive->material >= 0 ? &materials[primitive->material] : NULL;
+			const bool emissivePass = primitive->kind == "EMISSIVE";
+			const D3DXCOLOR color = material
+				? (emissivePass
+					? D3DXCOLOR(material->emissive.r * material->emissiveStrength,
+						material->emissive.g * material->emissiveStrength,
+						material->emissive.b * material->emissiveStrength, 1.0f)
+			: material->color)
+			: clrWhite;
+			const std::string imageFile = material
+				? (emissivePass
+					? (material->emissiveImage != "-" ? material->emissiveImage : material->baseImage)
+					: material->baseImage)
+				: "-";
+			graph::Tex2DResource* texture = imageFile != "-" ? menu()->GetTexture(directory + imageFile) : NULL;
+
+			if (primitive->kind == "POINTS")
+			{
+				const std::string pointPath = fileDirectory + primitive->filename;
+				std::ifstream pointFile(pointPath.c_str(), std::ios::binary);
+				char magic[4];
+				unsigned pointVersion = 0, pointCount = 0;
+				if (!pointFile.read(magic, sizeof(magic)) || std::string(magic, sizeof(magic)) != "PNTS" ||
+					!pointFile.read(reinterpret_cast<char*>(&pointVersion), sizeof(pointVersion)) || pointVersion != 1 ||
+					!pointFile.read(reinterpret_cast<char*>(&pointCount), sizeof(pointCount)))
+					throw lsl::Error("invalid native point cloud: " + pointPath);
+				gui::VBuf3d* points = context.CreateVBuf3d();
+				graph::VBMesh* pointMesh = points->GetOrCreateMesh();
+				pointMesh->primitiveType = D3DPT_POINTLIST;
+				res::VertexData* vertexData = pointMesh->GetOrCreateData();
+				res::VertexData::Format format;
+				format.set(res::VertexData::vtPos3);
+				format.set(res::VertexData::vtColor);
+				vertexData->SetFormat(format);
+				vertexData->SetVertexCount(pointCount);
+				vertexData->Init();
+				D3DXCOLOR pointColorFactor = material ? material->color : clrWhite;
+				if (pilot.id == "neon-kira")
+					pointColorFactor.a = cNeonKiraPlanetOpacity;
+				for (unsigned i = 0; i < pointCount; ++i)
+				{
+					float point[3];
+					DWORD diffuse = 0xffffffff;
+					if (!pointFile.read(reinterpret_cast<char*>(point), sizeof(point)) ||
+						!pointFile.read(reinterpret_cast<char*>(&diffuse), sizeof(diffuse)))
+						throw lsl::Error("truncated native point cloud: " + pointPath);
+					memcpy(vertexData->GetVertex(i, res::VertexData::vtPos3), point, sizeof(point));
+					diffuse = ApplyPointColorFactor(diffuse, pointColorFactor);
+					memcpy(vertexData->GetVertex(i, res::VertexData::vtColor), &diffuse, sizeof(diffuse));
+				}
+				vertexData->Update();
+				gui::Material* pointMaterial = points->GetOrCreateMaterial();
+				pointMaterial->SetColor(clrWhite);
+				pointMaterial->SetVertexColorEnabled(true);
+				if (material && material->alphaMode == "BLEND")
+					pointMaterial->SetBlending(gui::Material::bmTransparency);
+				scene->nodes[primitive->node]->InsertChild(points);
+				continue;
+			}
+
+			const std::string meshName = directory + primitive->filename;
+			gui::Mesh3d* mesh = context.CreateMesh3d();
+			mesh->SetMesh(menu()->GetMesh(meshName));
+			gui::Material* meshMaterial = mesh->GetOrCreateMaterial();
+			meshMaterial->SetColor(color);
+			if (texture)
+			{
+				meshMaterial->GetSampler().SetTex(texture);
+				meshMaterial->GetSampler().SetFiltering(graph::BaseSampler::sfAnisotropic);
+			}
+			if (emissivePass)
+				meshMaterial->SetBlending(gui::Material::bmAdditive);
+			else if (material && material->alphaMode == "BLEND")
+				meshMaterial->SetBlending(gui::Material::bmTransparency);
+			else if (material && material->alphaMode == "MASK")
+				meshMaterial->SetAlphaTest(gui::Material::asLessOrEq);
+			scene->nodes[primitive->node]->InsertChild(mesh);
+			if (material && material->doubleSided)
+			{
+				gui::Mesh3d* backFace = context.CreateMesh3d();
+				backFace->SetMesh(menu()->GetMesh(meshName));
+				backFace->invertCullFace = true;
+				gui::Material* backMaterial = backFace->GetOrCreateMaterial();
+				backMaterial->SetColor(color);
+				if (texture)
+				{
+					backMaterial->GetSampler().SetTex(texture);
+					backMaterial->GetSampler().SetFiltering(graph::BaseSampler::sfAnisotropic);
+				}
+				if (emissivePass)
+					backMaterial->SetBlending(gui::Material::bmAdditive);
+				else if (material->alphaMode == "BLEND")
+					backMaterial->SetBlending(gui::Material::bmTransparency);
+				else if (material->alphaMode == "MASK")
+					backMaterial->SetAlphaTest(gui::Material::asLessOrEq);
+				scene->nodes[primitive->node]->InsertChild(backFace);
+			}
+		}
+
+		if (vehicle)
+		{
+			ResourceManager* platformResources = menu()->GetGame()->GetWorld()->GetResManager();
+			const char* const platformMeshes[] = {
+				"primitive_2_0.r3d", "primitive_3_0.r3d"
+			};
+			for (unsigned i = 0; i < ARRAY_LENGTH(platformMeshes); ++i)
+			{
+				const std::string meshName = std::string(cPilotDisplayPlatformAssetRoot) +
+					"textured_" + platformMeshes[i];
+				if (!platformResources->GetMeshLib().Find(meshName))
+					platformResources->GetMeshLib().LoadMesh(meshName, false, false, false);
+			}
+			const std::string platformTexturePath =
+				std::string(cPilotDisplayPlatformAssetRoot) + "display-platform-deck.png";
+			if (!platformResources->GetImageLib().Find(platformTexturePath))
+				platformResources->GetImageLib().LoadImage(
+					platformTexturePath, 1, false, false, -1, true);
+			graph::Tex2DResource* platformTexture = menu()->GetTexture(platformTexturePath);
+
+			// Keep the platform broad enough to span most of the preview panel,
+			// matching the character-selection reference composition.
+			const float platformScale = 2.0f * 0.0199997482f;
+			gui::Dummy3d* platformRoot = context.CreateDummy3d();
+			platformRoot->SetScale(D3DXVECTOR3(platformScale, platformScale, platformScale));
+			platformRoot->SetPos(D3DXVECTOR3(
+				0.00978660583f * platformScale,
+				-0.20f,
+				-0.0216368013f * platformScale));
+			// The platform is the rotating display. The vehicle remains fixed
+			// relative to it and follows the same rotation as a single assembly.
+			scene->spinRoot->InsertChild(platformRoot);
+
+			gui::Dummy3d* platformGroup = context.CreateDummy3d();
+			const D3DXVECTOR3 sourceTiltAxis(1.0f, 0.0f, 0.0f);
+			D3DXQUATERNION sourceTilt;
+			D3DXQuaternionRotationAxis(&sourceTilt, &sourceTiltAxis, -0.000689259722f);
+			platformGroup->SetRot(sourceTilt);
+			platformRoot->InsertChild(platformGroup);
+			for (unsigned i = 0; i < ARRAY_LENGTH(platformMeshes); ++i)
+			{
+				gui::Mesh3d* platformMesh = context.CreateMesh3d();
+				platformMesh->SetMesh(menu()->GetMesh(
+					std::string(cPilotDisplayPlatformAssetRoot) + "textured_" + platformMeshes[i]));
+				gui::Material* platformMaterial = platformMesh->GetOrCreateMaterial();
+				platformMaterial->SetColor(clrWhite);
+				platformMaterial->GetSampler().SetTex(platformTexture);
+				platformMaterial->GetSampler().SetFiltering(graph::Sampler2d::sfLinear);
+				platformGroup->InsertChild(platformMesh);
+			}
+
+			// Align the vehicle's lowest transformed point with the platform top
+			// instead of using a fixed lift that can leave different cars floating.
+			const AABB vehicleBounds = scene->transformRoot->GetLocalAABB(true);
+			const AABB platformBounds = platformRoot->GetLocalAABB(true);
+			const D3DXVECTOR3 vehiclePosition = scene->transformRoot->GetPos();
+			const float platformTop = platformRoot->GetPos().y +
+				platformBounds.max.y * platformScale;
+			const float vehicleBottom = vehiclePosition.y +
+				vehicleBounds.min.y * previewScale;
+			// The source vehicle meshes include small underbody details below
+			// the tire contact patches. Seat the rendered tires on the deck
+			// rather than leaving a visible gap at the mesh's absolute minimum.
+			const float wheelSeatOffset = -0.055f;
+			scene->transformRoot->SetPos(D3DXVECTOR3(
+				vehiclePosition.x,
+				vehiclePosition.y + platformTop - vehicleBottom + wheelSeatOffset,
+				vehiclePosition.z));
+		}
+	}
+	catch (...)
+	{
+		delete scene;
+		throw;
+	}
+	return scene;
+}
+
+void GamersFrame::ActivatePilotPlanetScene(int pilotIndex)
+{
+	const std::vector<PilotProfile>& pilots = GetPilotCatalog();
+	if (pilotIndex < 0 || pilotIndex >= static_cast<int>(pilots.size()))
+		return;
+
+	for (int i = 0; i < cPilotCount; ++i)
+	{
+		if (_planetScenes[i] && _planetScenes[i]->sceneRoot)
+			_planetScenes[i]->sceneRoot->SetActive(i == pilotIndex);
+		if (_vehicleScenes[i] && _vehicleScenes[i]->sceneRoot)
+			_vehicleScenes[i]->sceneRoot->SetActive(i == pilotIndex);
+	}
+
+	const bool hasPlanet = pilots[pilotIndex].id != "rox-z7";
+	_planetViewport->SetVisible(hasPlanet);
+	if (hasPlanet && _planetScenes[pilotIndex] == NULL)
+		_planetScenes[pilotIndex] = CreatePilotPlanetScene(pilotIndex, false);
+
+	const bool hasVehicle = PilotHasVehicleModel(pilots[pilotIndex]);
+	_vehicleViewport->SetVisible(hasVehicle);
+	if (hasVehicle && _vehicleScenes[pilotIndex] == NULL)
+		_vehicleScenes[pilotIndex] = CreatePilotPlanetScene(pilotIndex, true);
+}
+
 GamersFrame::GamersFrame(Menu* menu, RaceMenu* raceMenu, gui::Widget* parent):
 	MenuFrame(menu, parent), _raceMenu(raceMenu), _pilotIndex(-1),
 	_pilotNameplateBaseline(NullVec2), _pilotNameplateLayoutScale(1.0f),
+	_planetViewportCenter(NullVec2), _planetViewportLayoutScale(1.0f),
+	_vehicleViewportCenter(NullVec2), _vehicleViewportLayoutScale(1.0f),
+	_pilotSkillInfoBaseSize(NullVec2),
+	_pilotSkillCardVisible(false),
+	_selectHeroMouseOver(false), _selectHeroAnimation(pshaIdle), _selectHeroAnimationFrame(0),
+	_selectHeroSequenceIndex(0), _selectHeroAnimationElapsedMs(0.0f),
+	_pilotSkillGlowFrame(cPilotSkillGlowFrameCount), _pilotSkillGlowElapsedMs(0.0f),
+	_pilotSkillInfoPulseElapsedMs(0.0f),
 	_confirmPending(false), _confirmElapsed(0.0f), _confirmGamerId(-1),
-	_background(NULL), _portraitBackground(NULL), _portrait(NULL), _planetViewport(NULL), _planetSurface(NULL), _pilotNameplate(NULL),
+	_backgroundFill(NULL), _background(NULL), _portraitFrame(NULL), _pilotSkillIcon(NULL), _pilotSkillGlow(NULL), _pilotSkillInfoIcon(NULL),
+	_pilotSkillCardBackground(NULL), _pilotSkillVideoPlane(NULL),
+	_pilotSkillCardTitle(NULL), _pilotSkillCardDescriptionLabel(NULL), _pilotSkillCardDescription(NULL),
+	_pilotSkillVideoHost(NULL), _pilotSkillVideoTexture(NULL),
+	_pilotSkillVideoTextureWidth(0), _pilotSkillVideoTextureHeight(0),
+	_pilotSkillVideoFrameValid(false),
+	_portraitBackground(NULL), _portrait(NULL),
+	_planetViewport(NULL), _vehicleViewport(NULL), _pilotNameplate(NULL),
 	_playerLabel(NULL), _selectHeroArtwork(NULL), _previousButton(NULL), _nextButton(NULL),
 	_confirmButton(NULL), _backButton(NULL)
 {
 	ZeroMemory(_labels, sizeof(_labels));
 	ZeroMemory(_pilotFocus, sizeof(_pilotFocus));
-	ZeroMemory(_feedbackMouseOver, sizeof(_feedbackMouseOver));
-	ZeroMemory(_feedbackIntensity, sizeof(_feedbackIntensity));
+	ZeroMemory(_planetScenes, sizeof(_planetScenes));
+	ZeroMemory(_vehicleScenes, sizeof(_vehicleScenes));
 	ZeroMemory(_arrowGlow, sizeof(_arrowGlow));
-	_arrowPressElapsed[cPreviousArrow] = -1.0f;
-	_arrowPressElapsed[cNextArrow] = -1.0f;
+	ZeroMemory(_arrowMouseOver, sizeof(_arrowMouseOver));
+	ZeroMemory(_arrowAnimationElapsedMs, sizeof(_arrowAnimationElapsedMs));
+	for (int i = 0; i < cArrowEnd; ++i)
+	{
+		_arrowAnimation[i] = paaIdle;
+		_arrowAnimationFrame[i] = 0;
+		_arrowSequenceIndex[i] = 0;
+	}
 
-	_background = menu->CreatePlane(root(), NULL, cPilotSelectionBackground,
+	if (!menu->GetTexture(cPilotSelectionBackgroundFill, false))
+		menu->GetGame()->GetWorld()->GetResManager()->GetImageLib().LoadImage(
+			cPilotSelectionBackgroundFill, 1, false, false, -1, true);
+	_backgroundFill = menu->CreatePlane(root(), NULL, cPilotSelectionBackgroundFill,
 		false, IdentityVec2, gui::Material::bmOpaque);
-	_arrowGlow[cPreviousArrow] = menu->CreatePlane(root(), NULL, cPilotArrowLeftGlow,
-		false, IdentityVec2, gui::Material::bmAdditive);
-	_arrowGlow[cNextArrow] = menu->CreatePlane(root(), NULL, cPilotArrowRightGlow,
-		false, IdentityVec2, gui::Material::bmAdditive);
+	_planetViewport = menu->CreateViewPort3d(root(), NULL, "", gui::ViewPort3d::msStatic, false, false);
+	_planetViewport->SetAlign(true);
+	_planetViewport->GetBox()->SetScale(D3DXVECTOR3(2.0f, 2.0f, 2.0f));
+	// Converted planet manifests normalize their largest extent to one unit.
+	// This rotation-invariant cube keeps the preview fit and center fixed.
+	_planetViewport->SetFitAABB(AABB(D3DXVECTOR3(-1.05f, -1.05f, -1.05f),
+		D3DXVECTOR3(1.05f, 1.05f, 1.05f)));
+	_vehicleViewport = menu->CreateViewPort3d(root(), NULL, "", gui::ViewPort3d::msStatic, false, false);
+	_vehicleViewport->SetAlign(true);
+	_vehicleViewport->GetBox()->SetScale(D3DXVECTOR3(3.5f, 3.5f, 3.5f));
+	_vehicleViewport->SetFitAABB(AABB(D3DXVECTOR3(-1.05f, -1.05f, -1.05f),
+		D3DXVECTOR3(1.05f, 1.05f, 1.05f)));
+	_vehicleViewport->SetVisible(false);
+	// This texture has a transparent aperture in the preview area and opaque
+	// frame/card pixels. Drawing it after the 3D viewports masks their edges.
+	_background = menu->CreatePlane(root(), NULL, cPilotSelectionBackground,
+		false, IdentityVec2, gui::Material::bmTransparency);
+	_arrowGlow[cPreviousArrow] = menu->CreatePlane(root(), NULL, menu->GetTexture(cPilotArrowLeftAtlas),
+		false, IdentityVec2, gui::Material::bmTransparency);
+	_arrowGlow[cNextArrow] = menu->CreatePlane(root(), NULL, menu->GetTexture(cPilotArrowRightAtlas),
+		false, IdentityVec2, gui::Material::bmTransparency);
 	_arrowGlow[cPreviousArrow]->GetMaterial().SetAlpha(0.0f);
 	_arrowGlow[cNextArrow]->GetMaterial().SetAlpha(0.0f);
+	_arrowGlow[cPreviousArrow]->GetMaterial().GetSampler().SetFiltering(graph::Sampler2d::sfLinear);
+	_arrowGlow[cNextArrow]->GetMaterial().GetSampler().SetFiltering(graph::Sampler2d::sfLinear);
 	_portraitBackground = menu->CreatePlane(root(), NULL, "", false, IdentityVec2, gui::Material::bmTransparency);
 	_portrait = menu->CreatePlane(root(), NULL, "", false, IdentityVec2, gui::Material::bmTransparency);
-	_planetViewport = menu->CreateViewPort3d(root(), NULL, "", gui::ViewPort3d::msStatic, false, false);
-	_planetSurface = menu->CreatePlane3d(_planetViewport, "", D3DXVECTOR2(220.0f, 200.0f));
+	_portraitFrame = menu->CreatePlane(root(), NULL, cPilotPortraitFrame,
+		false, IdentityVec2, gui::Material::bmTransparency);
 	_pilotNameplate = menu->CreatePlane(root(), NULL, cPilotNameplates,
 		false, IdentityVec2, gui::Material::bmTransparency);
 	_playerLabel = menu->CreatePlane(root(), NULL, cPlayerLabel,
@@ -2742,6 +3491,7 @@ GamersFrame::GamersFrame(Menu* menu, RaceMenu* raceMenu, gui::Widget* parent):
 		false, IdentityVec2, gui::Material::bmTransparency);
 	_portraitBackground->GetMaterial().GetSampler().SetFiltering(graph::Sampler2d::sfLinear);
 	_portrait->GetMaterial().GetSampler().SetFiltering(graph::Sampler2d::sfLinear);
+	_portraitFrame->GetMaterial().GetSampler().SetFiltering(graph::Sampler2d::sfLinear);
 	_pilotNameplate->GetMaterial().GetSampler().SetFiltering(graph::Sampler2d::sfLinear);
 	_selectHeroArtwork->GetMaterial().GetSampler().SetFiltering(graph::Sampler2d::sfLinear);
 
@@ -2751,15 +3501,15 @@ GamersFrame::GamersFrame(Menu* menu, RaceMenu* raceMenu, gui::Widget* parent):
 	_labels[mlBonus1Value] = menu->CreateLabel("", root(), "Header", NullVec2,
 		gui::Text::haCenter, gui::Text::vaCenter, D3DXCOLOR(0xffffff32));
 	_labels[mlBonus1Name] = menu->CreateLabel("", root(), "Item", NullVec2,
-		gui::Text::haCenter, gui::Text::vaCenter, clrWhite);
+		gui::Text::haCenter, gui::Text::vaBottom, clrWhite);
 	_labels[mlBonus2Value] = menu->CreateLabel("", root(), "Header", NullVec2,
 		gui::Text::haCenter, gui::Text::vaCenter, D3DXCOLOR(0xffffff32));
 	_labels[mlBonus2Name] = menu->CreateLabel("", root(), "Item", NullVec2,
-		gui::Text::haCenter, gui::Text::vaCenter, clrWhite);
+		gui::Text::haCenter, gui::Text::vaBottom, clrWhite);
 	_labels[mlBonus3Value] = menu->CreateLabel("", root(), "Header", NullVec2,
 		gui::Text::haCenter, gui::Text::vaCenter, D3DXCOLOR(0xffffff32));
 	_labels[mlBonus3Name] = menu->CreateLabel("", root(), "Item", NullVec2,
-		gui::Text::haCenter, gui::Text::vaCenter, clrWhite);
+		gui::Text::haCenter, gui::Text::vaBottom, clrWhite);
 	_previousButton = menu->CreateDummy(root(), this);
 	_nextButton = menu->CreateDummy(root(), this);
 	_confirmButton = menu->CreateDummy(root(), this);
@@ -2772,17 +3522,75 @@ GamersFrame::GamersFrame(Menu* menu, RaceMenu* raceMenu, gui::Widget* parent):
 	}
 	_backButton->SetPos(D3DXVECTOR2(-1000.0f, -1000.0f));
 	_backButton->SetSize(D3DXVECTOR2(1.0f, 1.0f));
+	// Create last so the badge draws above the portrait and frame.
+	_pilotSkillIcon = menu->CreatePlane(root(), this, "", false, IdentityVec2, gui::Material::bmTransparency);
+	_pilotSkillIcon->GetMaterial().SetBlending(gui::Material::bmOpaque);
+	_pilotSkillIcon->GetMaterial().GetSampler().SetFiltering(graph::Sampler2d::sfLinear);
+	_pilotSkillGlow = menu->CreatePlane(root(), NULL, cPilotSkillGlowAtlas,
+		false, IdentityVec2, gui::Material::bmAdditive);
+	_pilotSkillGlow->GetMaterial().SetAlpha(0.75f);
+	_pilotSkillGlow->GetMaterial().GetSampler().SetFiltering(graph::Sampler2d::sfLinear);
+	SetPilotSkillGlowFrame(0);
+	_pilotSkillInfoIcon = menu->CreatePlane(root(), this, cPilotSkillInfoIcon,
+		false, IdentityVec2, gui::Material::bmOpaque);
+	_pilotSkillInfoIcon->GetMaterial().GetSampler().SetFiltering(graph::Sampler2d::sfLinear);
+	_pilotSkillCardBackground = menu->CreatePlane(root(), NULL, cPilotSkillModalFrame,
+		false, IdentityVec2, gui::Material::bmTransparency);
+	_pilotSkillCardBackground->GetMaterial().GetSampler().SetFiltering(graph::Sampler2d::sfLinear);
+	// The video is a textured GUI plane drawn by the engine, not a GDI child
+	// window, so it is composited in the same Direct3D frame as the modal.
+	_pilotSkillVideoPlane = menu->CreatePlane(root(), NULL, "", false, IdentityVec2,
+		gui::Material::bmOpaque);
+	_pilotSkillVideoPlane->GetMaterial().GetSampler().SetFiltering(graph::Sampler2d::sfLinear);
+	_pilotSkillVideoPlane->SetFlag(gui::Widget::wfCathMouseMessages, false);
+	_pilotSkillVideoPlane->SetVisible(false);
+	_pilotSkillCardTitle = menu->CreateLabel("", root(), "Header", NullVec2,
+		gui::Text::haCenter, gui::Text::vaCenter, D3DXCOLOR(1.0f, 0.82f, 0.58f, 1.0f));
+	_pilotSkillCardDescriptionLabel = menu->CreateLabel(
+		lsl::ConvertStrWToA(lsl::stringW(L"DESCRIÇÃO")), root(), "Header", NullVec2,
+		gui::Text::haLeft, gui::Text::vaCenter, D3DXCOLOR(1.0f, 0.82f, 0.58f, 1.0f));
+	_pilotSkillCardDescription = menu->CreateLabel("", root(), "Item", NullVec2,
+		gui::Text::haLeft, gui::Text::vaTop, clrWhite);
+	_pilotSkillCardDescription->SetWordWrap(true);
+	_pilotSkillCardVisible = true;
+	SetPilotSkillCardVisible(false);
 }
 
 GamersFrame::~GamersFrame()
 {
 	menu()->UnregUser(this);
 	menu()->UnregNavElements(_pilotFocus[0]);
+	delete _pilotSkillVideoHost;
+	_pilotSkillVideoHost = NULL;
+	if (_pilotSkillVideoPlane)
+		_pilotSkillVideoPlane->GetMaterial().GetSampler().SetTex(NULL);
+	// The texture is owned by this frame: the sampler only holds a weak
+	// reference, so the resource has to be deleted here.
+	delete _pilotSkillVideoTexture;
+	_pilotSkillVideoTexture = NULL;
+	for (int i = 0; i < cPilotCount; ++i)
+	{
+		delete _planetScenes[i];
+		_planetScenes[i] = NULL;
+		delete _vehicleScenes[i];
+		_vehicleScenes[i] = NULL;
+	}
 
 	menu()->ReleaseWidget(_background);
+	menu()->ReleaseWidget(_backgroundFill);
+	menu()->ReleaseWidget(_portraitFrame);
+	menu()->ReleaseWidget(_pilotSkillIcon);
+	menu()->ReleaseWidget(_pilotSkillGlow);
+	menu()->ReleaseWidget(_pilotSkillInfoIcon);
+	menu()->ReleaseWidget(_pilotSkillCardBackground);
+	menu()->ReleaseWidget(_pilotSkillVideoPlane);
+	menu()->ReleaseWidget(_pilotSkillCardTitle);
+	menu()->ReleaseWidget(_pilotSkillCardDescriptionLabel);
+	menu()->ReleaseWidget(_pilotSkillCardDescription);
 	menu()->ReleaseWidget(_portraitBackground);
 	menu()->ReleaseWidget(_portrait);
 	menu()->ReleaseWidget(_planetViewport);
+	menu()->ReleaseWidget(_vehicleViewport);
 	menu()->ReleaseWidget(_pilotNameplate);
 	menu()->ReleaseWidget(_playerLabel);
 	menu()->ReleaseWidget(_selectHeroArtwork);
@@ -2838,47 +3646,100 @@ void GamersFrame::OnAdjustLayout(const D3DXVECTOR2& vpSize)
 	const float scale = std::min(vpSize.x / 1672.0f, vpSize.y / 941.0f);
 	const float offsetX = (vpSize.x - 1672.0f * scale) / 2.0f;
 	const float offsetY = (vpSize.y - 941.0f * scale) / 2.0f;
-	_background->SetPos(vpSize / 2.0f);
-	_background->SetSize(D3DXVECTOR2(1672.0f * scale, 941.0f * scale));
-	_planetViewport->SetPos(SelectionGuiPosition(scale, offsetX, offsetY, 949.0f, 132.0f));
-	_planetViewport->SetSize(D3DXVECTOR2(220.0f * scale, 200.0f * scale));
-	_planetSurface->SetSize(D3DXVECTOR2(220.0f * scale, 200.0f * scale));
+	const float backgroundOverscanY = 16.0f * scale;
+	const float backgroundScaleX = vpSize.x / 1672.0f;
+	const float backgroundScaleY = (vpSize.y + backgroundOverscanY) / 941.0f;
+	_background->SetPos(D3DXVECTOR2(vpSize.x / 2.0f, vpSize.y / 2.0f + backgroundOverscanY / 2.0f));
+	_background->SetSize(D3DXVECTOR2(vpSize.x, vpSize.y + backgroundOverscanY));
+	_backgroundFill->SetPos(vpSize / 2.0f);
+	_backgroundFill->SetSize(vpSize);
+	_planetViewportCenter = SelectionGuiPosition(scale, offsetX, offsetY, 827.0f, 167.0f);
+	_planetViewportLayoutScale = scale;
+	LayoutPilotPlanetViewport();
+	// The vehicle preview sits on the center of the circular display platform,
+	// separate from the planet preview above it.
+	_vehicleViewportCenter = SelectionGuiPosition(scale, offsetX, offsetY, 590.0f, 365.0f);
+	_vehicleViewportLayoutScale = scale;
+	LayoutPilotVehicleViewport();
+	// Keep both full source images at their original quad size; the foreground
+	// frame sprite is the original background crop with only its aperture knocked out.
 	_portraitBackground->SetPos(SelectionGuiPosition(scale, offsetX, offsetY, 218.0f, 614.0f));
 	_portraitBackground->SetSize(D3DXVECTOR2(360.0f * scale, 286.0f * scale));
 	_portrait->SetPos(_portraitBackground->GetPos());
 	_portrait->SetSize(_portraitBackground->GetSize());
+	// The ring is aligned with its source pixels and rendered above the portrait layers.
+	_portraitFrame->SetPos(SelectionGuiPosition(scale, offsetX, offsetY, 218.0f, 614.0f));
+	_portraitFrame->SetSize(D3DXVECTOR2(396.0f * scale, 328.0f * scale));
+	// Keep the badge inset in the top-left of the planet card, clear of its frame.
+	const D3DXVECTOR2 skillBadgePosition = SelectionGuiPosition(scale, offsetX, offsetY, 95.0f, 100.0f);
+	_pilotSkillIcon->SetPos(skillBadgePosition);
+	_pilotSkillIcon->SetSize(D3DXVECTOR2(72.0f * scale, 72.0f * scale));
+	_pilotSkillGlow->SetPos(skillBadgePosition);
+	_pilotSkillGlow->SetSize(D3DXVECTOR2(84.0f * scale, 84.0f * scale));
+	_pilotSkillInfoBaseSize = D3DXVECTOR2(24.0f * scale, 24.0f * scale);
+	_pilotSkillInfoIcon->SetPos(SelectionGuiPosition(scale, offsetX, offsetY, 126.0f, 131.0f));
+	_pilotSkillInfoIcon->SetSize(_pilotSkillInfoBaseSize);
+	const float modalScale = std::min(scale * 0.5f,
+		std::min((vpSize.x - 24.0f) / 1312.0f, (vpSize.y - 24.0f) / 1199.0f));
+	const float modalWidth = 1312.0f * modalScale;
+	const float modalHeight = 1199.0f * modalScale;
+	const float modalLeft = lsl::ClampValue(offsetX + 138.0f * scale, 12.0f,
+		std::max(12.0f, vpSize.x - modalWidth - 12.0f));
+	const float modalTop = lsl::ClampValue(offsetY + 80.0f * scale, 12.0f,
+		std::max(12.0f, vpSize.y - modalHeight - 12.0f));
+	const D3DXVECTOR2 modalPosition(modalLeft + modalWidth / 2.0f,
+		modalTop + modalHeight / 2.0f);
+	_pilotSkillCardBackground->SetPos(modalPosition);
+	_pilotSkillCardBackground->SetSize(D3DXVECTOR2(modalWidth, modalHeight));
+	_pilotSkillCardTitle->SetPos(D3DXVECTOR2(
+		modalLeft + (115.0f + 1082.0f / 2.0f) * modalScale,
+		modalTop + (205.0f + 112.0f / 2.0f) * modalScale));
+	_pilotSkillCardTitle->SetSize(D3DXVECTOR2(1082.0f * modalScale,
+		112.0f * modalScale));
+	_pilotSkillCardDescriptionLabel->SetPos(D3DXVECTOR2(
+		modalLeft + (720.0f + 495.0f / 2.0f) * modalScale,
+		modalTop + (445.0f + 72.0f / 2.0f) * modalScale));
+	_pilotSkillCardDescriptionLabel->SetSize(D3DXVECTOR2(495.0f * modalScale,
+		72.0f * modalScale));
+	_pilotSkillCardDescription->SetPos(D3DXVECTOR2(
+		modalLeft + (720.0f + 495.0f / 2.0f) * modalScale,
+		modalTop + (545.0f + 355.0f / 2.0f) * modalScale));
+	_pilotSkillCardDescription->SetSize(D3DXVECTOR2(495.0f * modalScale,
+		355.0f * modalScale));
 	_pilotNameplateBaseline = SelectionGuiPosition(scale, offsetX, offsetY, 759.0f, 589.0f);
 	_pilotNameplateLayoutScale = scale;
 	LayoutPilotNameplate();
-	_selectHeroArtwork->SetPos(SelectionGuiPosition(scale, offsetX, offsetY, 597.0f, 851.0f));
-	_selectHeroArtwork->SetSize(D3DXVECTOR2(603.5f * scale, 201.45f * scale));
+	_selectHeroArtwork->SetPos(D3DXVECTOR2(597.0f * backgroundScaleX, 851.0f * backgroundScaleY));
+	_selectHeroArtwork->SetSize(D3DXVECTOR2(
+		603.5f * backgroundScaleX, 201.45f * backgroundScaleY));
 
 	_labels[mlPlayer]->SetPos(SelectionGuiPosition(scale, offsetX, offsetY, 759.0f, 485.0f));
 	_labels[mlPlayer]->SetSize(D3DXVECTOR2(360.0f * scale, 52.0f * scale));
-	_playerLabel->SetPos(SelectionGuiPosition(scale, offsetX, offsetY, 759.0f, 485.0f));
-	_playerLabel->SetSize(D3DXVECTOR2(327.25f * scale, 89.25f * scale));
-	_labels[mlBonus1Value]->SetPos(SelectionGuiPosition(scale, offsetX, offsetY, 520.0f, 617.0f));
+	_playerLabel->SetPos(D3DXVECTOR2(759.0f * backgroundScaleX, 485.0f * backgroundScaleY));
+	_playerLabel->SetSize(D3DXVECTOR2(327.25f * backgroundScaleX, 89.25f * backgroundScaleY));
+	// These are the centers of the three left-side value plates in the background art.
+	_labels[mlBonus1Value]->SetPos(SelectionGuiPosition(scale, offsetX, offsetY, 520.0f, 620.0f));
 	_labels[mlBonus1Value]->SetSize(D3DXVECTOR2(125.0f * scale, 42.0f * scale));
 	_labels[mlBonus1Name]->SetPos(SelectionGuiPosition(scale, offsetX, offsetY, 833.0f, 617.0f));
 	_labels[mlBonus1Name]->SetSize(D3DXVECTOR2(500.0f * scale, 42.0f * scale));
-	_labels[mlBonus2Value]->SetPos(SelectionGuiPosition(scale, offsetX, offsetY, 520.0f, 668.0f));
+	_labels[mlBonus2Value]->SetPos(SelectionGuiPosition(scale, offsetX, offsetY, 520.0f, 675.0f));
 	_labels[mlBonus2Value]->SetSize(D3DXVECTOR2(125.0f * scale, 42.0f * scale));
 	_labels[mlBonus2Name]->SetPos(SelectionGuiPosition(scale, offsetX, offsetY, 833.0f, 668.0f));
 	_labels[mlBonus2Name]->SetSize(D3DXVECTOR2(500.0f * scale, 42.0f * scale));
-	_labels[mlBonus3Value]->SetPos(SelectionGuiPosition(scale, offsetX, offsetY, 520.0f, 719.0f));
+	_labels[mlBonus3Value]->SetPos(SelectionGuiPosition(scale, offsetX, offsetY, 520.0f, 729.0f));
 	_labels[mlBonus3Value]->SetSize(D3DXVECTOR2(125.0f * scale, 42.0f * scale));
 	_labels[mlBonus3Name]->SetPos(SelectionGuiPosition(scale, offsetX, offsetY, 833.0f, 719.0f));
 	_labels[mlBonus3Name]->SetSize(D3DXVECTOR2(500.0f * scale, 42.0f * scale));
 
 	_previousButton->SetPos(SelectionGuiPosition(scale, offsetX, offsetY, 130.0f, 848.0f));
 	_previousButton->SetSize(D3DXVECTOR2(150.0f * scale, 100.0f * scale));
-	_arrowGlow[cPreviousArrow]->SetPos(_previousButton->GetPos());
-	_arrowBaseSize[cPreviousArrow] = _previousButton->GetSize();
+	_arrowGlow[cPreviousArrow]->SetPos(D3DXVECTOR2(132.0f * backgroundScaleX, 845.0f * backgroundScaleY));
+	_arrowBaseSize[cPreviousArrow] = D3DXVECTOR2(224.0f * backgroundScaleX, 160.0f * backgroundScaleY);
 	_arrowGlow[cPreviousArrow]->SetSize(_arrowBaseSize[cPreviousArrow]);
 	_nextButton->SetPos(SelectionGuiPosition(scale, offsetX, offsetY, 1053.0f, 848.0f));
 	_nextButton->SetSize(D3DXVECTOR2(155.0f * scale, 100.0f * scale));
-	_arrowGlow[cNextArrow]->SetPos(_nextButton->GetPos());
-	_arrowBaseSize[cNextArrow] = _nextButton->GetSize();
+	_arrowGlow[cNextArrow]->SetPos(D3DXVECTOR2(1054.0f * backgroundScaleX, 845.0f * backgroundScaleY));
+	_arrowBaseSize[cNextArrow] = D3DXVECTOR2(224.0f * backgroundScaleX, 160.0f * backgroundScaleY);
 	_arrowGlow[cNextArrow]->SetSize(_arrowBaseSize[cNextArrow]);
 	_confirmButton->SetPos(SelectionGuiPosition(scale, offsetX, offsetY, 596.0f, 849.0f));
 	_confirmButton->SetSize(D3DXVECTOR2(665.0f * scale, 92.0f * scale));
@@ -2889,6 +3750,25 @@ void GamersFrame::OnAdjustLayout(const D3DXVECTOR2& vpSize)
 		_pilotFocus[i]->SetPos(D3DXVECTOR2(-1000.0f, -1000.0f));
 		_pilotFocus[i]->SetSize(D3DXVECTOR2(1.0f, 1.0f));
 	}
+	UpdatePilotSkillVideo();
+}
+
+void GamersFrame::LayoutPilotPlanetViewport()
+{
+	const D3DXVECTOR2 size(cPilotPlanetViewportWidth * _planetViewportLayoutScale,
+		cPilotPlanetViewportHeight * _planetViewportLayoutScale);
+	_planetViewport->SetSize(size);
+	// Widget positions are center points in this GUI; subtracting half-size
+	// would shift the viewport into the upper-left and crop the model.
+	_planetViewport->SetPos(_planetViewportCenter);
+}
+
+void GamersFrame::LayoutPilotVehicleViewport()
+{
+	const D3DXVECTOR2 size(cPilotVehicleViewportWidth * _vehicleViewportLayoutScale,
+		cPilotVehicleViewportHeight * _vehicleViewportLayoutScale);
+	_vehicleViewport->SetSize(size);
+	_vehicleViewport->SetPos(_vehicleViewportCenter);
 }
 
 void GamersFrame::OnShow(bool value)
@@ -2898,16 +3778,22 @@ void GamersFrame::OnShow(bool value)
 		_confirmPending = false;
 		_confirmElapsed = 0.0f;
 		_confirmGamerId = -1;
-		ZeroMemory(_feedbackMouseOver, sizeof(_feedbackMouseOver));
-		ZeroMemory(_feedbackIntensity, sizeof(_feedbackIntensity));
+		_selectHeroMouseOver = false;
 		_selectHeroArtwork->GetMaterial().SetColor(clrWhite);
-		_arrowPressElapsed[cPreviousArrow] = -1.0f;
-		_arrowPressElapsed[cNextArrow] = -1.0f;
+		ResetSelectHeroAnimation();
+		_pilotSkillGlowElapsedMs = 0.0f;
+		SetPilotSkillGlowFrame(0);
+		_pilotSkillInfoPulseElapsedMs = 0.0f;
+		_pilotSkillInfoIcon->SetSize(_pilotSkillInfoBaseSize);
+		SetPilotSkillCardVisible(false);
+		ZeroMemory(_arrowMouseOver, sizeof(_arrowMouseOver));
 		for (int i = 0; i < cArrowEnd; ++i)
 		{
-			_arrowGlow[i]->GetMaterial().SetColor(clrWhite);
+			_arrowAnimation[i] = paaIdle;
+			_arrowAnimationFrame[i] = 0;
+			_arrowSequenceIndex[i] = 0;
+			_arrowAnimationElapsedMs[i] = 0.0f;
 			_arrowGlow[i]->GetMaterial().SetAlpha(0.0f);
-			_arrowGlow[i]->SetSize(_arrowBaseSize[i]);
 		}
 		menu()->RegUser(this);
 		Planet* current = tournament().GetGamer(player()->GetGamerId());
@@ -2947,6 +3833,22 @@ void GamersFrame::OnShow(bool value)
 	}
 	else
 	{
+		_confirmPending = false;
+		_confirmElapsed = 0.0f;
+		_confirmGamerId = -1;
+		_selectHeroMouseOver = false;
+		SetPilotSkillCardVisible(false);
+		_selectHeroArtwork->GetMaterial().SetColor(clrWhite);
+		ResetSelectHeroAnimation();
+		ZeroMemory(_arrowMouseOver, sizeof(_arrowMouseOver));
+		for (int i = 0; i < cArrowEnd; ++i)
+		{
+			_arrowAnimation[i] = paaIdle;
+			_arrowAnimationFrame[i] = 0;
+			_arrowSequenceIndex[i] = 0;
+			_arrowAnimationElapsedMs[i] = 0.0f;
+			_arrowGlow[i]->GetMaterial().SetAlpha(0.0f);
+		}
 		menu()->UnregUser(this);
 		menu()->UnregNavElements(_pilotFocus[0]);
 	}
@@ -2966,11 +3868,26 @@ void GamersFrame::OnInvalidate()
 	}
 
 	LayoutPilotNameplate();
+	LayoutPilotPlanetViewport();
+	ActivatePilotPlanetScene(_pilotIndex);
 	_portraitBackground->GetMaterial().GetSampler().SetTex(GetTexture(PilotPortraitBackgroundPath(*pilot)));
 	_portrait->GetMaterial().GetSampler().SetTex(GetTexture(PilotPortraitPath(*pilot)));
+	const std::string skillIconPath = PilotSkillIconPath(*pilot);
+	graph::Tex2DResource* skillIconTexture = GetTexture(skillIconPath);
+	if (!skillIconTexture)
+		LSL_LOG(lsl::StrFmt("pilot skill icon texture missing: %s", skillIconPath.c_str()));
+	_pilotSkillIcon->GetMaterial().GetSampler().SetTex(skillIconTexture);
+	_pilotSkillCardTitle->SetText(pilot->skillTitle);
+	_pilotSkillCardDescription->SetText(pilot->skillDescription);
+	UpdatePilotSkillVideo();
+	const D3DXVECTOR2 skillIconImageSize = _pilotSkillIcon->GetMaterial().GetImageSize();
+	const float layoutScale = _background->GetSize().x / 1672.0f;
+	const float skillIconExtent = 72.0f * layoutScale;
+	const float skillIconMaxDimension = std::max(skillIconImageSize.x, skillIconImageSize.y);
+	if (skillIconMaxDimension > 0.0f)
+		_pilotSkillIcon->SetSize(skillIconImageSize * (skillIconExtent / skillIconMaxDimension));
 	SetCenterCrop(_portraitBackground, _portraitBackground->GetSize(), 0.5f);
 	SetCenterCrop(_portrait, _portrait->GetSize(), 0.0f);
-	_planetSurface->GetOrCreateMaterial()->GetSampler().SetTex(GetTexture(PilotPlanetPath(*pilot)));
 	_labels[mlPlayer]->SetText("");
 	const Label bonusValueLabels[] = {mlBonus1Value, mlBonus2Value, mlBonus3Value};
 	const Label bonusNameLabels[] = {mlBonus1Name, mlBonus2Name, mlBonus3Name};
@@ -3009,6 +3926,11 @@ bool GamersFrame::OnClick(gui::Widget* sender, const gui::MouseClick& mClick)
 {
 	if (_confirmPending)
 		return true;
+	if (sender == _pilotSkillIcon || sender == _pilotSkillInfoIcon)
+	{
+		SetPilotSkillCardVisible(true);
+		return true;
+	}
 
 	for (int i = 0; i < cPilotCount; ++i)
 		if (sender == _pilotFocus[i])
@@ -3044,39 +3966,93 @@ bool GamersFrame::OnClick(gui::Widget* sender, const gui::MouseClick& mClick)
 
 bool GamersFrame::OnMouseEnter(gui::Widget* sender, const gui::MouseMove& mMove)
 {
-	if (sender == _previousButton)
-		_feedbackMouseOver[cFeedbackPrevious] = true;
+	if (sender == _pilotSkillIcon || sender == _pilotSkillInfoIcon)
+	{
+		SetPilotSkillCardVisible(true);
+		return true;
+	}
+	else if (sender == _previousButton)
+	{
+		_arrowMouseOver[cPreviousArrow] = true;
+		if (_arrowAnimation[cPreviousArrow] != paaPressFromIdle &&
+			_arrowAnimation[cPreviousArrow] != paaPressFromHover)
+			StartArrowAnimation(cPreviousArrow, paaHoverEnter);
+	}
 	else if (sender == _nextButton)
-		_feedbackMouseOver[cFeedbackNext] = true;
+	{
+		_arrowMouseOver[cNextArrow] = true;
+		if (_arrowAnimation[cNextArrow] != paaPressFromIdle &&
+			_arrowAnimation[cNextArrow] != paaPressFromHover)
+			StartArrowAnimation(cNextArrow, paaHoverEnter);
+	}
 	else if (sender == _confirmButton)
 	{
-		_feedbackMouseOver[cFeedbackConfirm] = true;
-		LSL_LOG("pilot feedback hover confirm");
+		if (!_confirmPending)
+		{
+			_selectHeroMouseOver = true;
+			StartSelectHeroAnimation(pshaHoverEnter);
+		}
 	}
 	return false;
 }
 
 bool GamersFrame::OnMouseOver(gui::Widget* sender, const gui::MouseMove& mMove)
 {
-	if (sender == _previousButton)
-		_feedbackMouseOver[cFeedbackPrevious] = true;
+	if (sender == _pilotSkillIcon || sender == _pilotSkillInfoIcon)
+	{
+		SetPilotSkillCardVisible(true);
+		return true;
+	}
+	else if (sender == _previousButton)
+		_arrowMouseOver[cPreviousArrow] = true;
 	else if (sender == _nextButton)
-		_feedbackMouseOver[cFeedbackNext] = true;
+		_arrowMouseOver[cNextArrow] = true;
 	else if (sender == _confirmButton)
-		_feedbackMouseOver[cFeedbackConfirm] = true;
-	if (sender == _confirmButton)
-		LSL_LOG("pilot feedback mouse over confirm");
+	{
+		if (!_confirmPending && !_selectHeroMouseOver)
+		{
+			_selectHeroMouseOver = true;
+			StartSelectHeroAnimation(pshaHoverEnter);
+		}
+	}
 	return false;
 }
 
 void GamersFrame::OnMouseLeave(gui::Widget* sender, bool wasReset)
 {
-	if (sender == _previousButton)
-		_feedbackMouseOver[cFeedbackPrevious] = false;
+	if (sender == _pilotSkillIcon || sender == _pilotSkillInfoIcon)
+	{
+		const D3DXVECTOR2 mousePosition = menu()->GetGUI()->GetMousePos();
+		const bool overSkillIcon =
+			_pilotSkillIcon->GetWorldAABB(false).ContainsPoint(mousePosition);
+		const bool overInfoIcon =
+			_pilotSkillInfoIcon->GetWorldAABB(false).ContainsPoint(mousePosition);
+		if (wasReset || (!overSkillIcon && !overInfoIcon))
+			SetPilotSkillCardVisible(false);
+		return;
+	}
+	else if (sender == _previousButton)
+	{
+		_arrowMouseOver[cPreviousArrow] = false;
+		if (_arrowAnimation[cPreviousArrow] != paaPressFromIdle &&
+			_arrowAnimation[cPreviousArrow] != paaPressFromHover)
+			StartArrowAnimation(cPreviousArrow, paaHoverExit);
+	}
 	else if (sender == _nextButton)
-		_feedbackMouseOver[cFeedbackNext] = false;
+	{
+		_arrowMouseOver[cNextArrow] = false;
+		if (_arrowAnimation[cNextArrow] != paaPressFromIdle &&
+			_arrowAnimation[cNextArrow] != paaPressFromHover)
+			StartArrowAnimation(cNextArrow, paaHoverExit);
+	}
 	else if (sender == _confirmButton)
-		_feedbackMouseOver[cFeedbackConfirm] = false;
+	{
+		if (!_confirmPending)
+		{
+			_selectHeroMouseOver = false;
+			StartSelectHeroAnimation(pshaHoverExit);
+		}
+	}
 }
 
 void GamersFrame::OnFocusChanged(gui::Widget* sender)
@@ -3114,6 +4090,281 @@ void GamersFrame::ConfirmPilot()
 	_confirmPending = true;
 	_confirmElapsed = 0.0f;
 	_confirmGamerId = gamerId;
+	StartSelectHeroAnimation(_selectHeroMouseOver ? pshaConfirmFromHover : pshaConfirmFromIdle);
+}
+
+void GamersFrame::StartSelectHeroAnimation(int animation)
+{
+	_selectHeroAnimation = animation;
+	_selectHeroSequenceIndex = 0;
+	_selectHeroAnimationElapsedMs = 0.0f;
+	const PilotArrowAnimationSequence sequence = GetPilotSelectHeroAnimationSequence(animation);
+	if (animation == pshaHoverEnter || animation == pshaHoverExit)
+		for (unsigned i = 0; i < sequence.count; ++i)
+			if (sequence.frames[i].frame == _selectHeroAnimationFrame)
+			{
+				_selectHeroSequenceIndex = i;
+				break;
+			}
+}
+
+void GamersFrame::SetSelectHeroFrame(unsigned frame)
+{
+	if (frame >= ARRAY_LENGTH(cPilotSelectHeroFrames) || _selectHeroAnimationFrame == frame)
+		return;
+
+	_selectHeroAnimationFrame = frame;
+	graph::Sampler2d& sampler = _selectHeroArtwork->GetMaterial().GetSampler();
+	if (frame == 0)
+	{
+		sampler.SetTex(menu()->GetTexture(cPilotSelectHero));
+		sampler.SetScale(D3DXVECTOR3(1.0f, 1.0f, 1.0f));
+		sampler.SetOffset(Vec3Range(NullVector));
+	}
+	else
+	{
+		const PilotSelectHeroAtlasFrame& atlasFrame = cPilotSelectHeroFrames[frame];
+		sampler.SetTex(menu()->GetTexture(cPilotSelectHeroAtlas));
+		sampler.SetScale(D3DXVECTOR3(
+			static_cast<float>(cPilotSelectHeroFrameSizeX) / cPilotSelectHeroAtlasSize,
+			static_cast<float>(cPilotSelectHeroFrameSizeY) / cPilotSelectHeroAtlasSize, 1.0f));
+		sampler.SetOffset(Vec3Range(D3DXVECTOR3(
+			static_cast<float>(atlasFrame.x) / cPilotSelectHeroAtlasSize,
+			static_cast<float>(atlasFrame.y) / cPilotSelectHeroAtlasSize, 0.0f)));
+	}
+	sampler.SetFiltering(graph::Sampler2d::sfLinear);
+	_selectHeroArtwork->GetMaterial().SetAlpha(1.0f);
+}
+
+void GamersFrame::ResetSelectHeroAnimation()
+{
+	_selectHeroAnimation = pshaIdle;
+	_selectHeroSequenceIndex = 0;
+	_selectHeroAnimationElapsedMs = 0.0f;
+	SetSelectHeroFrame(0);
+}
+
+void GamersFrame::SetPilotSkillGlowFrame(unsigned frame)
+{
+	if (!_pilotSkillGlow || frame >= cPilotSkillGlowFrameCount ||
+		_pilotSkillGlowFrame == frame)
+		return;
+
+	_pilotSkillGlowFrame = frame;
+	graph::Sampler2d& sampler = _pilotSkillGlow->GetMaterial().GetSampler();
+	sampler.SetScale(D3DXVECTOR3(
+		1.0f / cPilotSkillGlowColumns,
+		1.0f / cPilotSkillGlowRows, 1.0f));
+	sampler.SetOffset(Vec3Range(D3DXVECTOR3(
+		static_cast<float>(frame % cPilotSkillGlowColumns) / cPilotSkillGlowColumns,
+		static_cast<float>(frame / cPilotSkillGlowColumns) / cPilotSkillGlowRows, 0.0f)));
+}
+
+void GamersFrame::UpdatePilotSkillGlow(float deltaTimeMs)
+{
+	_pilotSkillGlowElapsedMs += std::max(deltaTimeMs, 0.0f);
+	while (_pilotSkillGlowElapsedMs >= cPilotSkillGlowFrameDurationMs)
+	{
+		_pilotSkillGlowElapsedMs -= cPilotSkillGlowFrameDurationMs;
+		SetPilotSkillGlowFrame((_pilotSkillGlowFrame + 1) % cPilotSkillGlowFrameCount);
+	}
+}
+
+void GamersFrame::UpdatePilotSkillInfoPulse(float deltaTimeMs)
+{
+	if (_pilotSkillInfoBaseSize.x <= 0.0f)
+		return;
+
+	const float pulsePeriodMs = 1100.0f;
+	_pilotSkillInfoPulseElapsedMs = fmod(
+		_pilotSkillInfoPulseElapsedMs + std::max(deltaTimeMs, 0.0f), pulsePeriodMs);
+	const float pulse = 0.5f - 0.5f * cosf(
+		_pilotSkillInfoPulseElapsedMs * (2.0f * D3DX_PI / pulsePeriodMs));
+	_pilotSkillInfoIcon->SetSize(_pilotSkillInfoBaseSize * (1.0f + 0.16f * pulse));
+}
+
+void GamersFrame::SetPilotSkillCardVisible(bool visible)
+{
+	if (_pilotSkillCardVisible == visible)
+		return;
+
+	_pilotSkillCardVisible = visible;
+	_pilotSkillCardBackground->SetVisible(visible);
+	_pilotSkillCardTitle->SetVisible(visible);
+	_pilotSkillCardDescriptionLabel->SetVisible(visible);
+	_pilotSkillCardDescription->SetVisible(visible);
+	if (!visible)
+		ResetPilotSkillVideoTexture();
+	UpdatePilotSkillVideo();
+}
+
+void GamersFrame::UpdatePilotSkillVideo()
+{
+	const bool wanted = _pilotSkillCardVisible && visible() && _pilotIndex >= 0 &&
+		_pilotIndex < static_cast<int>(GetPilotCatalog().size()) &&
+		!GetPilotCatalog()[_pilotIndex].skillVideoPath.empty();
+
+	if (!wanted)
+	{
+		if (_pilotSkillVideoHost)
+			_pilotSkillVideoHost->SetVideo("", false);
+		ResetPilotSkillVideoTexture();
+		return;
+	}
+
+	if (!_pilotSkillVideoHost)
+		_pilotSkillVideoHost = new PilotSkillVideoHost();
+
+	const std::string& path = GetPilotCatalog()[_pilotIndex].skillVideoPath;
+	if (_pilotSkillVideoPath != path)
+	{
+		_pilotSkillVideoPath = path;
+		ResetPilotSkillVideoTexture();
+	}
+
+	_pilotSkillVideoHost->SetVideo(path, true);
+	LayoutPilotSkillVideo();
+}
+
+void GamersFrame::UploadPilotSkillVideoFrame()
+{
+	if (!_pilotSkillVideoHost || !_pilotSkillVideoPlane ||
+		!_pilotSkillCardVisible || !visible())
+		return;
+
+	unsigned width = 0;
+	unsigned height = 0;
+	unsigned long serial = 0;
+	if (!_pilotSkillVideoHost->CopyLatestFrame(_pilotSkillVideoPixels, width, height, serial))
+		return;
+
+	World* world = menu()->GetGame()->GetWorld();
+	if (!world || !world->GetGraph())
+		return;
+
+	if (!_pilotSkillVideoTexture)
+	{
+		_pilotSkillVideoTexture = new graph::Tex2DResource();
+		_pilotSkillVideoPlane->GetMaterial().GetSampler().SetTex(_pilotSkillVideoTexture);
+	}
+
+	try
+	{
+		graph::Engine& engine = world->GetGraph()->GetEngine();
+		if (!_pilotSkillVideoTexture->UploadPixels(engine, _pilotSkillVideoPixels.data(),
+			width, height, D3DFMT_X8R8G8B8))
+			return;
+	}
+	catch (const std::exception& error)
+	{
+		LSL_LOG(std::string("Could not upload pilot skill video frame: ") + error.what());
+		return;
+	}
+
+	_pilotSkillVideoTextureWidth = width;
+	_pilotSkillVideoTextureHeight = height;
+	_pilotSkillVideoFrameValid = true;
+	LayoutPilotSkillVideo();
+}
+
+void GamersFrame::ResetPilotSkillVideoTexture()
+{
+	_pilotSkillVideoFrameValid = false;
+	if (_pilotSkillVideoPlane)
+		_pilotSkillVideoPlane->SetVisible(false);
+}
+
+void GamersFrame::LayoutPilotSkillVideo()
+{
+	if (!_pilotSkillVideoPlane)
+		return;
+
+	if (!_pilotSkillVideoFrameValid || _pilotSkillVideoTextureWidth == 0 ||
+		_pilotSkillVideoTextureHeight == 0 || !_pilotSkillCardVisible || !visible())
+	{
+		_pilotSkillVideoPlane->SetVisible(false);
+		return;
+	}
+
+	const D3DXVECTOR2 cardPosition = _pilotSkillCardBackground->GetPos();
+	const D3DXVECTOR2 cardSize = _pilotSkillCardBackground->GetSize();
+	if (cardSize.x <= 0.0f || cardSize.y <= 0.0f)
+	{
+		_pilotSkillVideoPlane->SetVisible(false);
+		return;
+	}
+
+	const float scaleX = cardSize.x / 1312.0f;
+	const float scaleY = cardSize.y / 1199.0f;
+	const float cardLeft = cardPosition.x - cardSize.x / 2.0f;
+	// Pilot selection uses the GUI's normal top-down Y axis; only msInfo inverts it.
+	const float cardTop = cardPosition.y - cardSize.y / 2.0f;
+	const float openingLeft = cardLeft + 122.0f * scaleX;
+	const float openingTop = cardTop + 444.0f * scaleY;
+	const float openingWidth = 464.0f * scaleX;
+	const float openingHeight = 464.0f * scaleY;
+
+	const float aspect = static_cast<float>(_pilotSkillVideoTextureWidth) /
+		static_cast<float>(_pilotSkillVideoTextureHeight);
+	float videoWidth = openingWidth;
+	float videoHeight = openingWidth / aspect;
+	if (videoHeight > openingHeight)
+	{
+		videoHeight = openingHeight;
+		videoWidth = openingHeight * aspect;
+	}
+
+	_pilotSkillVideoPlane->SetPos(D3DXVECTOR2(
+		openingLeft + openingWidth / 2.0f, openingTop + openingHeight / 2.0f));
+	_pilotSkillVideoPlane->SetSize(D3DXVECTOR2(videoWidth, videoHeight));
+	_pilotSkillVideoPlane->SetVisible(true);
+}
+
+void GamersFrame::UpdateSelectHeroAnimation(float deltaTimeMs)
+{
+	float remainingMs = std::max(deltaTimeMs, 0.0f);
+	for (;;)
+	{
+		if (_selectHeroAnimation == pshaIdle)
+		{
+			SetSelectHeroFrame(0);
+			return;
+		}
+		if (_selectHeroAnimation == pshaHoverHold)
+		{
+			SetSelectHeroFrame(6);
+			return;
+		}
+
+		const PilotArrowAnimationSequence sequence =
+			GetPilotSelectHeroAnimationSequence(_selectHeroAnimation);
+		if (!sequence.frames || _selectHeroSequenceIndex >= sequence.count)
+		{
+			_selectHeroAnimation = pshaIdle;
+			continue;
+		}
+
+		const PilotArrowAnimationFrame& current = sequence.frames[_selectHeroSequenceIndex];
+		const float durationMs = static_cast<float>(current.durationMs);
+		const float timeToNextFrame = durationMs - _selectHeroAnimationElapsedMs;
+		if (remainingMs < timeToNextFrame)
+		{
+			_selectHeroAnimationElapsedMs += remainingMs;
+			SetSelectHeroFrame(current.frame);
+			return;
+		}
+
+		remainingMs -= timeToNextFrame;
+		_selectHeroAnimationElapsedMs = 0.0f;
+		++_selectHeroSequenceIndex;
+		if (_selectHeroSequenceIndex < sequence.count)
+			continue;
+
+		if (_selectHeroAnimation == pshaHoverEnter)
+			_selectHeroAnimation = pshaHoverHold;
+		else
+			_selectHeroAnimation = pshaIdle;
+	}
 }
 
 void GamersFrame::CompletePilotConfirmation()
@@ -3124,6 +4375,8 @@ void GamersFrame::CompletePilotConfirmation()
 		_confirmPending = false;
 		_confirmElapsed = 0.0f;
 		_confirmGamerId = -1;
+		_selectHeroMouseOver = false;
+		ResetSelectHeroAnimation();
 		return;
 	}
 
@@ -3151,73 +4404,127 @@ void GamersFrame::CompletePilotConfirmation()
 
 void GamersFrame::StartArrowPress(int arrow)
 {
-	if (arrow >= 0 && arrow < cArrowEnd)
-		_arrowPressElapsed[arrow] = 0.0f;
+	if (arrow < 0 || arrow >= cArrowEnd)
+		return;
+	StartArrowAnimation(arrow, _arrowMouseOver[arrow] ? paaPressFromHover : paaPressFromIdle);
+}
+
+void GamersFrame::StartArrowAnimation(int arrow, int animation)
+{
+	if (arrow < 0 || arrow >= cArrowEnd)
+		return;
+
+	_arrowAnimation[arrow] = animation;
+	_arrowSequenceIndex[arrow] = 0;
+	_arrowAnimationElapsedMs[arrow] = 0.0f;
+	const PilotArrowAnimationSequence sequence = GetPilotArrowAnimationSequence(animation);
+	if (animation == paaHoverEnter || animation == paaHoverExit)
+		for (unsigned i = 0; i < sequence.count; ++i)
+			if (sequence.frames[i].frame == _arrowAnimationFrame[arrow])
+			{
+				_arrowSequenceIndex[arrow] = i;
+				break;
+			}
+}
+
+void GamersFrame::SetArrowFrame(int arrow, unsigned frame)
+{
+	if (arrow < 0 || arrow >= cArrowEnd || frame >= ARRAY_LENGTH(cPilotArrowFrames))
+		return;
+
+	if (_arrowAnimationFrame[arrow] != frame)
+	{
+		_arrowAnimationFrame[arrow] = frame;
+		const PilotArrowAtlasFrame& atlasFrame = cPilotArrowFrames[frame];
+		graph::Sampler2d& sampler = _arrowGlow[arrow]->GetMaterial().GetSampler();
+		sampler.SetScale(D3DXVECTOR3(
+			static_cast<float>(cPilotArrowFrameSizeX) / cPilotArrowAtlasSize,
+			static_cast<float>(cPilotArrowFrameSizeY) / cPilotArrowAtlasSize, 1.0f));
+		sampler.SetOffset(Vec3Range(D3DXVECTOR3(
+			static_cast<float>(atlasFrame.x) / cPilotArrowAtlasSize,
+			static_cast<float>(atlasFrame.y) / cPilotArrowAtlasSize, 0.0f)));
+	}
+	_arrowGlow[arrow]->GetMaterial().SetAlpha(frame == 0 ? 0.0f : 1.0f);
+}
+
+void GamersFrame::UpdateArrowAnimation(int arrow, float deltaTimeMs)
+{
+	if (arrow < 0 || arrow >= cArrowEnd)
+		return;
+
+	float remainingMs = std::max(deltaTimeMs, 0.0f);
+	for (;;)
+	{
+		if (_arrowAnimation[arrow] == paaIdle)
+		{
+			SetArrowFrame(arrow, 0);
+			return;
+		}
+		if (_arrowAnimation[arrow] == paaHoverHold)
+		{
+			SetArrowFrame(arrow, 6);
+			return;
+		}
+
+		const PilotArrowAnimationSequence sequence = GetPilotArrowAnimationSequence(_arrowAnimation[arrow]);
+		if (!sequence.frames || _arrowSequenceIndex[arrow] >= sequence.count)
+		{
+			_arrowAnimation[arrow] = paaIdle;
+			continue;
+		}
+
+		const PilotArrowAnimationFrame& current = sequence.frames[_arrowSequenceIndex[arrow]];
+		const float durationMs = static_cast<float>(current.durationMs);
+		const float timeToNextFrame = durationMs - _arrowAnimationElapsedMs[arrow];
+		if (remainingMs < timeToNextFrame)
+		{
+			_arrowAnimationElapsedMs[arrow] += remainingMs;
+			SetArrowFrame(arrow, current.frame);
+			return;
+		}
+
+		remainingMs -= timeToNextFrame;
+		_arrowAnimationElapsedMs[arrow] = 0.0f;
+		++_arrowSequenceIndex[arrow];
+		if (_arrowSequenceIndex[arrow] < sequence.count)
+			continue;
+
+		const int finishedAnimation = _arrowAnimation[arrow];
+		if (finishedAnimation == paaHoverEnter)
+			_arrowAnimation[arrow] = paaHoverHold;
+		else if (finishedAnimation == paaHoverExit)
+			_arrowAnimation[arrow] = paaIdle;
+		else if (finishedAnimation == paaPressFromIdle || finishedAnimation == paaPressFromHover)
+			StartArrowAnimation(arrow, _arrowMouseOver[arrow] ? paaReleaseToHover : paaReleaseToIdle);
+		else
+			_arrowAnimation[arrow] = _arrowMouseOver[arrow] ? paaHoverHold : paaIdle;
+	}
 }
 
 void GamersFrame::OnProgress(float deltaTime)
 {
 	if (!visible())
 		return;
+	UpdateSelectHeroAnimation(deltaTime * 1000.0f);
+	UpdatePilotSkillGlow(deltaTime * 1000.0f);
+	UpdatePilotSkillInfoPulse(deltaTime * 1000.0f);
+	for (int i = 0; i < cArrowEnd; ++i)
+		UpdateArrowAnimation(i, deltaTime * 1000.0f);
+	if (_pilotIndex >= 0 && _pilotIndex < cPilotCount && _planetScenes[_pilotIndex])
+		_planetScenes[_pilotIndex]->Advance(deltaTime);
+	if (_pilotIndex >= 0 && _pilotIndex < cPilotCount && _vehicleScenes[_pilotIndex])
+		_vehicleScenes[_pilotIndex]->Advance(deltaTime);
 
-	const float intensityStep = std::min(deltaTime * 9.0f, 1.0f);
-	for (int i = 0; i < cFeedbackEnd; ++i)
-	{
-		gui::Dummy* target = i == cFeedbackPrevious ? _previousButton :
-			i == cFeedbackNext ? _nextButton : _confirmButton;
-		const float targetIntensity = (_feedbackMouseOver[i] || target->IsFocused()) ? 1.0f : 0.0f;
-		_feedbackIntensity[i] += (targetIntensity - _feedbackIntensity[i]) * intensityStep;
-	}
+	UploadPilotSkillVideoFrame();
 
-	float confirmationFlash = 0.0f;
 	if (_confirmPending && _confirmElapsed >= 0.0f)
 	{
-		if ((_confirmElapsed < 0.09f) || (_confirmElapsed >= 0.18f && _confirmElapsed < 0.27f))
-			confirmationFlash = 1.0f;
 		_confirmElapsed += deltaTime;
 		if (_confirmElapsed >= 0.6f)
 		{
 			_confirmElapsed = -1.0f;
 			CompletePilotConfirmation();
 		}
-	}
-
-	const float heroBrightness = 1.0f + 0.28f * _feedbackIntensity[cFeedbackConfirm] + 0.75f * confirmationFlash;
-	_selectHeroArtwork->GetMaterial().SetColor(D3DXCOLOR(heroBrightness, heroBrightness, heroBrightness, 1.0f));
-
-	for (int i = 0; i < cArrowEnd; ++i)
-	{
-		float pressGlow = 0.0f;
-		float pressScale = 1.0f;
-		if (_arrowPressElapsed[i] >= 0.0f)
-		{
-			const float elapsed = _arrowPressElapsed[i];
-			if (elapsed < 0.055f)
-			{
-				pressGlow = 1.0f;
-				pressScale = 0.93f;
-			}
-			else if (elapsed < 0.2f)
-			{
-				const float release = (elapsed - 0.055f) / 0.145f;
-				pressGlow = 1.0f - release;
-				pressScale = 0.93f + 0.07f * release;
-			}
-			else
-				_arrowPressElapsed[i] = -1.0f;
-			if (_arrowPressElapsed[i] >= 0.0f)
-				_arrowPressElapsed[i] += deltaTime;
-		}
-
-		const int feedback = i == cPreviousArrow ? cFeedbackPrevious : cFeedbackNext;
-		const float glow = std::max(_feedbackIntensity[feedback] * 0.65f, pressGlow * 0.95f);
-		gui::PlaneFon* arrow = _arrowGlow[i];
-		const D3DXVECTOR2 center = i == cPreviousArrow ? _previousButton->GetPos() : _nextButton->GetPos();
-		arrow->SetPos(center);
-		arrow->SetSize(_arrowBaseSize[i] * pressScale);
-		const float brightness = 1.0f + 0.25f * glow;
-		arrow->GetMaterial().SetColor(D3DXCOLOR(brightness, brightness, brightness, 1.0f));
-		arrow->GetMaterial().SetAlpha(glow);
 	}
 }
 
@@ -3243,6 +4550,8 @@ void GamersFrame::OnProcessNetEvent(unsigned id, NetEventData* data)
 				_confirmPending = false;
 				_confirmElapsed = 0.0f;
 				_confirmGamerId = -1;
+				_selectHeroMouseOver = false;
+				ResetSelectHeroAnimation();
 				menu()->ShowMessage(GetString(svWarning), GetString(svHintSetGamerFailed), GetString(svOk), uiRoot()->GetVPSize()/2, gui::Widget::waCenter, 0.0f);
 			}
 			else

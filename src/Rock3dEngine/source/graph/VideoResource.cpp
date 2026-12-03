@@ -852,6 +852,46 @@ D3DXVECTOR2 Tex2DResource::GetSize()
 	return D3DXVECTOR2(static_cast<float>(_data->GetWidth()), static_cast<float>(_data->GetHeight()));
 }
 
+bool Tex2DResource::UploadPixels(Engine& engine, const void* data, unsigned width,
+	unsigned height, D3DFORMAT format)
+{
+	if (!data || width == 0 || height == 0 || format == D3DFMT_UNKNOWN || !engine.IsReset())
+		return false;
+
+	if (!IsInit() || !_texture || !_data || _data->GetWidth() != width ||
+		_data->GetHeight() != height || _data->GetFormat() != format)
+	{
+		if (IsInit())
+			Free();
+
+		res::ImageResource* image = GetOrCreateData();
+		image->SetWidth(width);
+		image->SetHeight(height);
+		image->SetFormat(format);
+		SetMemoryPool(D3DPOOL_DEFAULT);
+		// A discard lock is only legal on a dynamic default-pool texture.
+		SetUsage(D3DUSAGE_DYNAMIC);
+		SetDynamic(true);
+		Init(engine);
+	}
+
+	if (!_texture)
+		return false;
+
+	const unsigned rowBytes = width * res::GetElementFormatSize(format);
+	D3DLOCKED_RECT locked;
+	if (FAILED(_texture->LockRect(0, &locked, NULL, D3DLOCK_DISCARD)))
+		return false;
+
+	const unsigned char* source = static_cast<const unsigned char*>(data);
+	for (unsigned row = 0; row < height; ++row)
+		memcpy(static_cast<unsigned char*>(locked.pBits) + row * locked.Pitch,
+			source + static_cast<size_t>(row) * rowBytes, rowBytes);
+
+	_texture->UnlockRect(0);
+	return true;
+}
+
 
 
 

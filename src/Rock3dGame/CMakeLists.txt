@@ -110,6 +110,9 @@ if (MSVC)
         d3dx9.lib
         d3d9.lib
         strmiids.lib
+        mfplat.lib
+        mfreadwrite.lib
+        mfuuid.lib
         winmm.lib
         X3daudio.lib
         xinput.lib

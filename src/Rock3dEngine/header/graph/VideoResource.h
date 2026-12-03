@@ -237,6 +237,12 @@ public:
 
 	IDirect3DTexture9* GetTex();
 	D3DXVECTOR2 GetSize();
+
+	// Uploads a complete top-down pixel buffer into a dynamic texture owned by
+	// this resource. The texture is (re)created when the size or format changes,
+	// and it participates in the engine device-loss/reset tracking.
+	bool UploadPixels(Engine& engine, const void* data, unsigned width,
+		unsigned height, D3DFORMAT format);
 };
 
 class TexCubeResource: public TexResource

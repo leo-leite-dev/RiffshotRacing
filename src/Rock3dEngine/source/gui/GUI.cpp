@@ -9,7 +9,8 @@ namespace r3d
 namespace gui
 {
 
-Material::Material(): _color(clrWhite), _blending(bmOpaque), _alphaTest(asNone)
+Material::Material(): _color(clrWhite), _blending(bmOpaque), _alphaTest(asNone),
+	_vertexColorEnabled(false)
 {
 	_sampler.samplerStates.Set(graph::ssMinFilter, D3DTEXF_POINT);
 	_sampler.samplerStates.Set(graph::ssMagFilter, D3DTEXF_POINT);
@@ -64,6 +65,16 @@ Material::AlphaTest Material::GetAlphaTest() const
 void Material::SetAlphaTest(AlphaTest value)
 {
 	_alphaTest = value;
+}
+
+bool Material::GetVertexColorEnabled() const
+{
+	return _vertexColorEnabled;
+}
+
+void Material::SetVertexColorEnabled(bool value)
+{
+	_vertexColorEnabled = value;
 }
 
 graph::Sampler2d& Material::GetSampler()
@@ -686,7 +697,7 @@ void Plane3d::SetSize(const D3DXVECTOR2 value)
 
 
 
-View3d::View3d(Context* context): _MyBase(context), _align(false)
+View3d::View3d(Context* context): _MyBase(context), _align(false), _hasFitAABB(false)
 {
 	_box = GetContext().CreateDummy3d();
 	_box->AddRef();
@@ -706,6 +717,22 @@ void View3d::Draw()
 Graphic3d* View3d::GetBox()
 {
 	return _box;
+}
+
+void View3d::SetFitAABB(const AABB& value)
+{
+	_fitAABB = value;
+	_hasFitAABB = true;
+}
+
+bool View3d::HasFitAABB() const
+{
+	return _hasFitAABB;
+}
+
+const AABB& View3d::GetFitAABB() const
+{
+	return _fitAABB;
 }
 
 bool View3d::GetAlign() const
@@ -799,6 +826,9 @@ void Context::ApplyMaterial(Material& material, float alpha)
 		LSL_ASSERT(false);
 	}
 
+	if (material.GetVertexColorEnabled())
+		GetCI().SetRenderState(graph::rsLighting, false);
+
 	if (material.GetSampler().GetTex())
 		material.GetSampler().Apply(GetEngine(), 0);
 }
@@ -811,6 +841,8 @@ void Context::UnApplyMaterial(Material& material)
 	GetCI().RestoreRenderState(graph::rsAlphaBlendEnable);
 	GetCI().RestoreRenderState(graph::rsSrcBlend);
 	GetCI().RestoreRenderState(graph::rsDestBlend);
+	if (material.GetVertexColorEnabled())
+		GetCI().RestoreRenderState(graph::rsLighting);
 }
 
 void Context::BeginDrawGraphic(Graphic& graphic)
@@ -831,6 +863,11 @@ void Context::EndDrawGraphic(Graphic& graphic)
 
 void Context::DrawGraphic3d(Graphic3d* graphic, const D3DXMATRIX& worldMat)
 {
+	const bool transparent = graphic->GetMaterial() &&
+		graphic->GetMaterial()->GetBlending() != Material::bmOpaque;
+	if (transparent)
+		GetCI().SetRenderState(graph::rsZWriteEnable, false);
+
 	if (graphic->GetMaterial())
 		ApplyMaterial(*graphic->GetMaterial(), 1.0f);
 
@@ -849,6 +886,9 @@ void Context::DrawGraphic3d(Graphic3d* graphic, const D3DXMATRIX& worldMat)
 
 	if (graphic->GetMaterial())
 		UnApplyMaterial(*graphic->GetMaterial());
+
+	if (transparent)
+		GetCI().RestoreRenderState(graph::rsZWriteEnable);
 
 	for (Graphic3d::Children::const_iterator iter = graphic->GetChildren().begin(); iter != graphic->GetChildren().end(); ++iter)
 		if ((*iter)->GetActive())
@@ -1047,7 +1087,9 @@ void Context::DrawPlane3d(Plane3d& plane3d)
 void Context::DrawView3d(View3d& view3d)
 {
 	//отстраиваем размер относительно локального AABB. Трансформации GetBox() применяются при DrawGraphic3d
-	AABB aabb = view3d.GetBox()->GetLocalAABB(true);
+	AABB aabb = view3d.HasFitAABB()
+		? view3d.GetFitAABB()
+		: view3d.GetBox()->GetLocalAABB(true);
 	
 	/*Plane plane(this);
 	plane.SetSize(view3d.GetSize());
@@ -3618,6 +3660,11 @@ void ViewPort3d::OnProgress(float deltaTime)
 Graphic3d* ViewPort3d::GetBox()
 {
 	return _view3d->GetBox();
+}
+
+void ViewPort3d::SetFitAABB(const AABB& value)
+{
+	_view3d->SetFitAABB(value);
 }
 
 const D3DXQUATERNION& ViewPort3d::GetRot3dSpeed() const

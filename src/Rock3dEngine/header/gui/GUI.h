@@ -58,6 +58,7 @@ private:
 	D3DXCOLOR _color;
 	Blending _blending;
 	AlphaTest _alphaTest;
+	bool _vertexColorEnabled;
 	
 	graph::Sampler2d _sampler;
 public:
@@ -76,6 +77,8 @@ public:
 
 	AlphaTest GetAlphaTest() const;
 	void SetAlphaTest(AlphaTest value);
+	bool GetVertexColorEnabled() const;
+	void SetVertexColorEnabled(bool value);
 
 	graph::Sampler2d& GetSampler();
 };
@@ -364,6 +367,8 @@ class View3d: public Graphic
 private:
 	Dummy3d* _box;
 	bool _align;
+	bool _hasFitAABB;
+	AABB _fitAABB;
 protected:
 	View3d(Context* context);
 	virtual ~View3d();
@@ -371,6 +376,9 @@ public:
 	virtual void Draw();
 
 	Graphic3d* GetBox();
+	void SetFitAABB(const AABB& value);
+	bool HasFitAABB() const;
+	const AABB& GetFitAABB() const;
 
 	//выравнивание по центру
 	bool GetAlign() const;
@@ -1074,6 +1082,7 @@ protected:
 	virtual void OnProgress(float deltaTime);
 public:
 	Graphic3d* GetBox();
+	void SetFitAABB(const AABB& value);
 
 	const D3DXQUATERNION& GetRot3dSpeed() const;
 	void SetRot3dSpeed(const D3DXQUATERNION& value);

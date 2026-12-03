@@ -19,6 +19,13 @@ std::string ToGameText(const wchar_t* text)
 	return lsl::ConvertStrWToA(lsl::stringW(text));
 }
 
+std::string FindPilotSkillVideo(const std::string& pilotId)
+{
+	const std::string path = "..\\..\\assets\\ui\\character-selection\\skill-videos\\" +
+		pilotId + ".mp4";
+	return lsl::FileSystem::GetInstance()->FileExists(path) ? path : "";
+}
+
 PilotProfile MakePilot(
 	const char* id,
 	int gamerId,
@@ -28,6 +35,8 @@ PilotProfile MakePilot(
 	const char* originId,
 	const char* legacyPlanetTexture,
 	const char* legacyPortraitTexture,
+	const wchar_t* skillTitle,
+	const wchar_t* skillDescription,
 	const std::vector<PilotBonus>& bonuses)
 {
 	PilotProfile profile;
@@ -38,6 +47,11 @@ PilotProfile MakePilot(
 	profile.name = ToGameText(name);
 	profile.vehicleId.clear();
 	profile.originId = originId;
+	profile.skillTitle = ToGameText(skillTitle);
+	profile.skillDescription = ToGameText(skillDescription);
+	profile.skillVideoPath = FindPilotSkillVideo(profile.id);
+	if (!profile.skillVideoPath.empty())
+		LSL_LOG("Pilot skill video discovered: " + profile.id + " -> " + profile.skillVideoPath);
 	profile.legacyPlanetTexture = legacyPlanetTexture;
 	profile.legacyPortraitTexture = legacyPortraitTexture;
 	profile.bonuses = bonuses;
@@ -52,47 +66,65 @@ const std::vector<PilotProfile>& GetPilotCatalog()
 		MakePilot("axel-ryder", 10, {0}, {"svTyler", "scTyler"},
 			L"AXEL RYDER", "voltaris",
 			"GUI\\Planets\\garryPlanet.dds", "GUI\\Chars\\tyler.png",
-			{PilotBonus(pbtDamage, 1), PilotBonus(pbtArmor, 1)}),
+			L"IMPACTO INFERNAL",
+			L"Causa o dobro de dano no adversário atingido, tornando seu ataque muito mais destrutivo.",
+			{PilotBonus(pbtDamage, 2)}),
 
 		MakePilot("neon-kira", 7, {}, {"svKristoph"},
 			L"NEON KIRA", "nyra-7",
 			"GUI\\Planets\\christophPlanet.dds", "GUI\\Chars\\kristoph.png",
-			{PilotBonus(pbtDamage, 2)}),
+			L"HACK NEURAL",
+			L"Invade o sistema eletrônico do veículo adversário, desligando seu motor e impedindo temporariamente que ele acelere.",
+			{PilotBonus(pbtSpeed, 1), PilotBonus(pbtArmor, 1)}),
 
 		MakePilot("brok-thorn", 6, {}, {"scGarry"},
 			L"BROK THORN", "thorgar",
 			"GUI\\earth.dds", "GUI\\Chars\\gerry.png",
+			L"PRISÃO GLACIAL",
+			L"Congela o veículo adversário atingido, deixando-o temporariamente imobilizado na pista.",
 			{PilotBonus(pbtArmor, 2)}),
 
 		MakePilot("leonard-lyon", 5, {}, {"scTarquin"},
 			L"LEONARD LYON", "kaelith",
 			"GUI\\Planets\\tarquinnPlanet.dds", "GUI\\Chars\\tarquin.png",
+			L"RUGIDO DO LEÃO",
+			L"Libera uma poderosa onda de choque que empurra os adversários próximos para longe.",
 			{PilotBonus(pbtSpeed, 1), PilotBonus(pbtDamage, 1)}),
 
 		MakePilot("rox-z7", 4, {}, {"scSnake"},
 			L"ROX Z-7", "solkar",
 			"GUI\\Planets\\snakePlanet.dds", "GUI\\Chars\\snake.png",
-			{PilotBonus(pbtSpeed, 1), PilotBonus(pbtArmor, 1)}),
+			L"SOBRECARGA CINÉTICA",
+			L"Ativa uma descarga de energia que impulsiona o veículo violentamente em linha reta, dificultando o controle durante as curvas.",
+			{PilotBonus(pbtSpeed, 2)}),
 
 		MakePilot("vyra-noctis", 8, {}, {"scViolet"},
 			L"VYRA NOCTIS", "noctis-prime",
 			"GUI\\Planets\\violetPlanet.dds", "GUI\\Chars\\violet.png",
-			{PilotBonus(pbtSpeed, 2)}),
+			L"TROCA SOMBRIA",
+			L"Troca instantaneamente sua posição com a de um adversário, alterando a colocação dos dois pilotos na corrida.",
+			{PilotBonus(pbtDamage, 1), PilotBonus(pbtSpeed, 1)}),
 
 		MakePilot("dagger-raven", 9, {}, {"scViper"},
 			L"DAGGER RAVEN", "eclipsis",
 			"GUI\\Planets\\viperPlanet.dds", "GUI\\Chars\\viper.png",
-			{PilotBonus(pbtDamage, 1), PilotBonus(pbtArmor, 1), PilotBonus(pbtSpeed, 1)}),
+			L"REVOADA SOMBRIA",
+			L"Libera uma revoada de morcegos que ergue seu veículo, permitindo que ele sobrevoe a pista temporariamente.",
+			{PilotBonus(pbtDamage, 2), PilotBonus(pbtSpeed, 1)}),
 
 		MakePilot("cyber-dragon", 11, {}, {},
 			L"CYBER DRAGON", "drakoryn",
 			"", "",
+			L"FÚRIA DO DRAGÃO",
+			L"Marca um adversário com um sinalizador. Em seguida, um dragão surge e lança uma rajada de fogo contra o alvo marcado.",
 			{PilotBonus(pbtDamage, 1), PilotBonus(pbtArmor, 1)}),
 
 		MakePilot("drax-mare", 12, {}, {},
 			L"DRAX MARÉ", "tidaris",
 			"", "",
-			{PilotBonus(pbtSpeed, 1), PilotBonus(pbtArmor, 1)})
+			L"REDEMOINHO",
+			L"Atinge o adversário com uma força giratória que faz seu veículo rodopiar, prejudicando sua trajetória e seu controle na pista.",
+			{PilotBonus(pbtArmor, 2), PilotBonus(pbtSpeed, 1)})
 	};
 	return pilots;
 }
@@ -168,6 +200,12 @@ bool ValidatePilotCatalog(std::string& error)
 		if (iter->id.empty() || !ids.insert(iter->id).second || iter->gamerId < 0 || !gamerIds.insert(iter->gamerId).second)
 		{
 			error = "Pilot catalog has an empty/duplicate id or an invalid gamer id";
+			return false;
+		}
+
+		if (iter->skillTitle.empty() || iter->skillDescription.empty())
+		{
+			error = "Pilot skill title/description is missing: " + iter->id;
 			return false;
 		}
 

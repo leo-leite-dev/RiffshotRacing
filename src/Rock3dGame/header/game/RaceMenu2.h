@@ -2,8 +2,16 @@
 
 #include "MenuSystem.h"
 
+#include <string>
+#include <vector>
+
 namespace r3d
 {
+
+namespace graph
+{
+class Tex2DResource;
+}
 
 namespace game
 {
@@ -12,6 +20,8 @@ namespace n
 {
 
 class RaceMenu;
+class PilotSkillVideoHost;
+struct PilotPlanetScene;
 
 class CarFrame: public MenuFrame
 {
@@ -273,27 +283,61 @@ class GamersFrame: public MenuFrame, IGameUser
 private:
 	enum {cPilotCount = 9};
 	enum {cPreviousArrow, cNextArrow, cArrowEnd};
-	enum {cFeedbackPrevious, cFeedbackNext, cFeedbackConfirm, cFeedbackEnd};
 	enum Label {mlPlayer, mlBonus1Value, mlBonus1Name, mlBonus2Value, mlBonus2Name, mlBonus3Value, mlBonus3Name, cLabelEnd};
 private:
 	RaceMenu* _raceMenu;
 	int _pilotIndex;
 	D3DXVECTOR2 _pilotNameplateBaseline;
 	float _pilotNameplateLayoutScale;
-	bool _feedbackMouseOver[cFeedbackEnd];
-	float _feedbackIntensity[cFeedbackEnd];
-	float _arrowPressElapsed[cArrowEnd];
+	D3DXVECTOR2 _planetViewportCenter;
+	float _planetViewportLayoutScale;
+	D3DXVECTOR2 _vehicleViewportCenter;
+	float _vehicleViewportLayoutScale;
+	D3DXVECTOR2 _pilotSkillInfoBaseSize;
+	bool _pilotSkillCardVisible;
+	bool _selectHeroMouseOver;
+	int _selectHeroAnimation;
+	unsigned _selectHeroAnimationFrame;
+	unsigned _selectHeroSequenceIndex;
+	float _selectHeroAnimationElapsedMs;
+	unsigned _pilotSkillGlowFrame;
+	float _pilotSkillGlowElapsedMs;
+	float _pilotSkillInfoPulseElapsedMs;
+	bool _arrowMouseOver[cArrowEnd];
+	int _arrowAnimation[cArrowEnd];
+	unsigned _arrowAnimationFrame[cArrowEnd];
+	unsigned _arrowSequenceIndex[cArrowEnd];
+	float _arrowAnimationElapsedMs[cArrowEnd];
 	D3DXVECTOR2 _arrowBaseSize[cArrowEnd];
 	bool _confirmPending;
 	float _confirmElapsed;
 	int _confirmGamerId;
 
 	gui::Label* _labels[cLabelEnd];
+	gui::PlaneFon* _backgroundFill;
 	gui::PlaneFon* _background;
+	gui::PlaneFon* _portraitFrame;
+	gui::PlaneFon* _pilotSkillIcon;
+	gui::PlaneFon* _pilotSkillGlow;
+	gui::PlaneFon* _pilotSkillInfoIcon;
+	gui::PlaneFon* _pilotSkillCardBackground;
+	gui::PlaneFon* _pilotSkillVideoPlane;
+	gui::Label* _pilotSkillCardTitle;
+	gui::Label* _pilotSkillCardDescriptionLabel;
+	gui::Label* _pilotSkillCardDescription;
+	PilotSkillVideoHost* _pilotSkillVideoHost;
+	graph::Tex2DResource* _pilotSkillVideoTexture;
+	unsigned _pilotSkillVideoTextureWidth;
+	unsigned _pilotSkillVideoTextureHeight;
+	bool _pilotSkillVideoFrameValid;
+	std::string _pilotSkillVideoPath;
+	std::vector<unsigned char> _pilotSkillVideoPixels;
 	gui::PlaneFon* _portraitBackground;
 	gui::PlaneFon* _portrait;
 	gui::ViewPort3d* _planetViewport;
-	gui::Plane3d* _planetSurface;
+	gui::ViewPort3d* _vehicleViewport;
+	PilotPlanetScene* _planetScenes[cPilotCount];
+	PilotPlanetScene* _vehicleScenes[cPilotCount];
 	gui::PlaneFon* _pilotNameplate;
 	gui::PlaneFon* _playerLabel;
 	gui::PlaneFon* _selectHeroArtwork;
@@ -309,7 +353,26 @@ private:
 	void ConfirmPilot();
 	void CompletePilotConfirmation();
 	void StartArrowPress(int arrow);
+	void StartArrowAnimation(int arrow, int animation);
+	void UpdateArrowAnimation(int arrow, float deltaTimeMs);
+	void SetArrowFrame(int arrow, unsigned frame);
+	void StartSelectHeroAnimation(int animation);
+	void UpdateSelectHeroAnimation(float deltaTimeMs);
+	void SetSelectHeroFrame(unsigned frame);
+	void ResetSelectHeroAnimation();
+	void SetPilotSkillGlowFrame(unsigned frame);
+	void UpdatePilotSkillGlow(float deltaTimeMs);
+	void UpdatePilotSkillInfoPulse(float deltaTimeMs);
+	void SetPilotSkillCardVisible(bool visible);
+	void UpdatePilotSkillVideo();
+	void UploadPilotSkillVideoFrame();
+	void LayoutPilotSkillVideo();
+	void ResetPilotSkillVideoTexture();
 	void LayoutPilotNameplate();
+	void LayoutPilotPlanetViewport();
+	void LayoutPilotVehicleViewport();
+	PilotPlanetScene* CreatePilotPlanetScene(int pilotIndex, bool vehicle);
+	void ActivatePilotPlanetScene(int pilotIndex);
 protected:
 	virtual void OnAdjustLayout(const D3DXVECTOR2& vpSize);
 	virtual void OnShow(bool value);
