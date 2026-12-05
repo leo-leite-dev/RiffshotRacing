@@ -1927,7 +1927,7 @@ void Workshop::LoadLib()
 	for (RecordLib::RecordList::const_iterator iter = _lib->GetRecordList().begin(); iter != _lib->GetRecordList().end(); ++iter)
 		AddSlot(*iter);	
 
-	MapObjRec* axelRecord = _race->GetCar("axel");
+	MapObjRec* axelRecord = _race->GetDB()->GetRecord(MapObjLib::ctCar, "axel", false);
 	MapObjRec* marauderRecord = _race->GetCar("marauder");
 	if (axelRecord && marauderRecord)
 	{
@@ -2688,11 +2688,12 @@ void Garage::LoadCars()
 	}
 
 	//axel
+	if (MapObjRec* axelRecord = _race->GetDB()->GetRecord(MapObjLib::ctCar, "axel", false))
 	{
 		Car* car = AddCar();
 		car->SetName(_SC(scAxel));
 		car->SetDesc(_SC(scAxelInfo));
-		car->SetRecord(_race->GetDB()->GetRecord(MapObjLib::ctCar, "axel"));
+		car->SetRecord(axelRecord);
 		car->AddBody(_race->GetMesh("Car\\axel.r3d"), _race->GetTexture("Car\\axel.png"), true);
 		car->SetWheel(_race->GetMesh("Car\\axelWheel.r3d"));
 		car->SetWheels("Data\\Car\\marauderWheel.txt");
@@ -3290,7 +3291,8 @@ void Garage::LoadLib()
 	}
 
 	// garage.xml is a generated cache and can retain the Axel's pre-custom mount point.
-	Car* axel = FindCar("axel");
+	MapObjRec* axelRecord = _race->GetDB()->GetRecord(MapObjLib::ctCar, "axel", false);
+	Car* axel = axelRecord ? FindCar(axelRecord) : NULL;
 	if (axel)
 	{
 		PlaceSlot weaponSlot = axel->GetSlot(Player::stWeapon1);

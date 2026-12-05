@@ -28,6 +28,21 @@ const lsl::string GameMode::cPrefCameraStr[GameMode::cPrefCameraEnd] = {"pcThird
 namespace
 {
 
+const char* const cQuickRaceHubFlag = "quick-race-hub.local";
+
+bool IsQuickRaceHubEnabled()
+{
+	return lsl::FileSystem::GetInstance()->FileExists(cQuickRaceHubFlag);
+}
+
+bool IsReadOnlyRaceHubPreview()
+{
+	const char* enabled = std::getenv("RRR3D_RACEHUB_PREVIEW_STATS");
+	return IsQuickRaceHubEnabled() &&
+		((enabled && enabled[0] == '1') ||
+		 lsl::FileSystem::GetInstance()->FileExists("quick-race-hub-preview-stats.local"));
+}
+
 const char* const cQuickVehicleShopFlag = "quick-vehicle-shop.local";
 const char* const cQuickPilotSelectionFlag = "quick-pilot-selection.local";
 
@@ -44,7 +59,6 @@ bool IsQuickPilotSelectionEnabled()
 }
 
 }
-
 
 
 
@@ -816,7 +830,8 @@ void GameMode::StartGame()
 	_menu->SetState(Menu::msMain2);
 	const bool quickPilotSelection = IsQuickPilotSelectionEnabled() && !_prefCameraAutodetect && !_discreteVideoChanged;
 	const bool quickVehicleShop = IsQuickVehicleShopEnabled() && !_prefCameraAutodetect && !_discreteVideoChanged;
-	if (!quickPilotSelection && !quickVehicleShop)
+	const bool quickRaceHub = IsQuickRaceHubEnabled() && !_prefCameraAutodetect && !_discreteVideoChanged;
+	if (!quickPilotSelection && !quickVehicleShop && !quickRaceHub)
 		_menu->ShowMusicInfo(_menuMusic->GetCurTrack().band, _menuMusic->GetCurTrack().name);
 
 #ifdef STEAM_SERVICE
@@ -835,9 +850,18 @@ void GameMode::StartGame()
 			LSL_LOG("local quick startup: vehicle shop");
 			_menu->StartMatch(Race::rmChampionship, gdNormal, NULL, false, NULL, true);
 		}
+		else if (quickRaceHub)
+		{
+			LSL_LOG("local quick startup: Race Hub after vehicle preparation");
+			_menu->StartMatch(Race::rmChampionship, gdNormal, NULL, false, NULL, false, true);
+		}
 		else
 			CheckStartupMenu();
 	}
+
+	const char* hudTestMode = std::getenv("RRR3D_HUD_TEST");
+	if (!quickPilotSelection && !quickVehicleShop && !quickRaceHub && hudTestMode && hudTestMode[0] == '1')
+		_menu->StartMatch(Race::rmSkirmish, gdNormal, NULL, false);
 
 #ifndef _WIN32
 	AutoRace();
@@ -1629,6 +1653,7 @@ unsigned GameMode::time() const
 
 void GameMode::SaveConfig()
 {
+	if (IsReadOnlyRaceHubPreview()) return;
 	lsl::RootNode node("root", _world);
 
 	node.BeginSave();
@@ -1661,7 +1686,7 @@ void GameMode::LoadConfig(bool discreteVideoChanges)
 
 void GameMode::SaveGame(bool saveProfile)
 {	
-	if (saveProfile)
+	if (saveProfile && !IsReadOnlyRaceHubPreview())
 	{
 		_race->SaveLib();
 		_race->SaveProfile();
@@ -1698,6 +1723,11 @@ void GameMode::StartMatch(Race::Mode mode, Difficulty difficulty, Race::Profile*
 
 void GameMode::ExitMatch(bool saveGame)
 {
+	const char* hudTestMode = std::getenv("RRR3D_HUD_TEST");
+	const bool preserveTestProfile = hudTestMode && hudTestMode[0] == '1';
+	if (preserveTestProfile)
+		saveGame = false;
+
 	Race::Profile* emptyProfile = _race->GetProfile();
 	if (emptyProfile && _race->FindProfile(emptyProfile) == _race->GetProfiles().end())
 		emptyProfile = NULL;
@@ -1722,7 +1752,7 @@ void GameMode::ExitMatch(bool saveGame)
 	{
 		emptyProfile->Release();
 		_race->DelProfile(emptyProfile);
-		SaveGame(true);
+		SaveGame(!preserveTestProfile);
 	}
 }
 
@@ -1744,6 +1774,10 @@ void GameMode::ExitRace(bool saveGame, const Race::Results* results)
 {
 	if (_race == NULL || !_race->IsStartRace())
 		return;
+
+	const char* hudTestMode = std::getenv("RRR3D_HUD_TEST");
+	if (hudTestMode && hudTestMode[0] == '1')
+		saveGame = false;
 
 	_finishTime = -1;
 	_startRace = -1;

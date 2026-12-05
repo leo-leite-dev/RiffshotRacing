@@ -3,6 +3,7 @@
 
 #include "game/Menu.h"
 #include "game/RiffshotMenuStyle.h"
+#include <cstdlib>
 
 namespace r3d
 {
@@ -1161,8 +1162,11 @@ void Menu::FinalizateNet()
 	GetNet()->Finalizate();
 }
 
-void Menu::StartMatch(Race::Mode mode, Difficulty difficulty, Race::Profile* profile, bool netGame, net::INetAcceptorImpl* impl, bool startAtGarage)
+void Menu::StartMatch(Race::Mode mode, Difficulty difficulty, Race::Profile* profile, bool netGame, net::INetAcceptorImpl* impl, bool startAtGarage, bool startAtRaceHub)
 {
+	const char* hudTestMode = std::getenv("RRR3D_HUD_TEST");
+	const bool openHudTest = hudTestMode && hudTestMode[0] == '1';
+
 	if (netGame)
 	{
 		GetNet()->CreateHost(impl);
@@ -1176,8 +1180,34 @@ void Menu::StartMatch(Race::Mode mode, Difficulty difficulty, Race::Profile* pro
 
 	if (profile == NULL)
 	{
+		if (startAtRaceHub && !netGame)
+		{
+			const char* previewStats = std::getenv("RRR3D_RACEHUB_PREVIEW_STATS");
+			if ((previewStats && previewStats[0] == '1') || lsl::FileSystem::GetInstance()->FileExists("quick-race-hub-preview-stats.local"))
+			{
+				Player* previewPlayer = GetPlayer();
+				Garage& previewGarage = GetRace()->GetGarage();
+				Garage::Car* previewCar = previewGarage.FindCar("marauder");
+				if (previewPlayer && previewCar && !previewPlayer->GetCar().record)
+				{
+					if (previewGarage.BuyCar(previewPlayer, previewCar))
+						{ LSL_LOG("local Race Hub stats: Marauder selected"); }
+					else
+						{ LSL_LOG("local Race Hub stats: preview vehicle unavailable"); }
+				}
+			}
+			LSL_LOG("local quick startup destination: Race Hub (post-vehicle-preparation state)");
+		}
 		SetState(msRace2);
-		_raceMenu2->SetState(startAtGarage && !netGame ? n::RaceMenu::msGarage : n::RaceMenu::msGamers);
+		if (!netGame && (startAtRaceHub || openHudTest))
+			_raceMenu2->SetState(n::RaceMenu::msMain);
+		else if (!netGame && startAtGarage)
+		{
+			_raceMenu2->SetState(n::RaceMenu::msGarage);
+			LSL_LOG("local quick startup destination: Car Selection");
+		}
+		else
+			_raceMenu2->SetState(n::RaceMenu::msGamers);
 	}
 	else
 	{
