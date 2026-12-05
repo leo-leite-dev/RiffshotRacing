@@ -49,6 +49,7 @@ public:
 	void SetCar(Garage::Car* value, const D3DXCOLOR& color, bool secret = false);
 	void SetCar(MapObjRec* value, const D3DXCOLOR& color, bool secret = false);
 
+	void AdjustRideHeightBody(int deltaCm);
 	D3DXCOLOR GetCarColor();
 	void SetCarColor(const D3DXCOLOR& value);
 
@@ -160,6 +161,9 @@ private:
 	gui::Button* _colorScrollDown;
 	gui::Grid* _colorGrid;
 	unsigned _colorCarouselOffset;
+	gui::Button* _rideHeightButtons[3];
+	gui::Label* _rideHeightLabel;
+	void UpdateRideHeightControls();
 	float _colorSelectorLayoutScale;
 	std::vector<ColorSelectorVisual> _colorSelectorVisuals;
 	ColorSelectorArrowVisual _colorArrowVisuals[2];

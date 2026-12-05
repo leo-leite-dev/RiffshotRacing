@@ -2101,6 +2101,18 @@ void ResourceManager::LoadCars()
 	LoadMesh("Car\\xCarWheel.r3d");
 	LoadMesh("Car\\axel.r3d");
 	LoadMesh("Car\\axelWheel.r3d");
+	// Axel V2: optional visual meshes; legacy asset packs keep their original wheel.
+	const char* axelWheelV2Meshes[] = {
+		"Car\\axelWheelFront.r3d", "Car\\axelWheelFrontRight.r3d",
+		"Car\\axelWheelRear.r3d", "Car\\axelWheelRearRight.r3d"
+	};
+	bool haveAxelWheelV2 = true;
+	for (unsigned i = 0; i < 4; ++i)
+		if (!lsl::FileSystem::GetInstance()->FileExists(std::string("Data\\") + axelWheelV2Meshes[i]))
+			haveAxelWheelV2 = false;
+	if (haveAxelWheelV2)
+		for (unsigned i = 0; i < 4; ++i)
+			LoadMesh(axelWheelV2Meshes[i]);
 
 	LoadMesh("Car\\marauderCrush.r3d", false, true, true);
 	LoadMesh("Car\\airbladeCrush.r3d", false, true, true);
@@ -2429,7 +2441,8 @@ void ResourceManager::LoadGUI()
 	for (std::vector<PilotProfile>::const_iterator pilot = GetPilotCatalog().begin();
 		pilot != GetPilotCatalog().end(); ++pilot)
 	{
-		LoadImage(pilotSelectionRoot + "portraits\\" + pilot->id + ".png", 1, false, false, -1, true);
+		const std::string portraitId = pilot->id == "drax-mare" ? "drak-mare" : pilot->id;
+		LoadImage(pilotSelectionRoot + "portraits\\" + portraitId + ".png", 1, false, false, -1, true);
 		LoadImage(pilotSelectionRoot + "backgrounds\\" + pilot->id + ".png", 1, false, false, -1, true);
 		LoadImage(pilotSelectionRoot + "skill-icons\\" + pilot->id + ".png", 1, false, false, -1, true);
 	}

@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include "game/RideHeightQA.h"
 #include "game/World.h"
 
 #include "game/Player.h"
@@ -9,6 +10,18 @@ namespace r3d
 
 namespace game
 {
+
+namespace
+{
+struct RideHeightRaceState
+{
+    int appliedCm = 0;
+    float renderCm = 0.0f;
+    std::map<NxWheelShape*, float> originalDampers;
+};
+
+std::map<Player*, RideHeightRaceState> rideHeightRace;
+}
 
 const float Player::cHumanEasingMinDist[cDifficultyEnd] = {20.0f, 20.0f, 20.0f};
 const float Player::cHumanEasingMaxDist[cDifficultyEnd] = {200.0f, 200.0f, 200.0f};
@@ -1308,6 +1321,10 @@ void Player::ApplyMobility()
 
 	if (record && car)
 	{
+		MapObjRec* fallbackRecord = 0;
+		if (record->GetName() == "axel" && _race)
+			fallbackRecord = _race->GetCar("marauder");
+
 		CarMotorDesc motorDesc = car->GetMotorDesc();
 		motorDesc.maxTorque = 0.0f;
 
@@ -1328,6 +1345,8 @@ void Player::ApplyMobility()
 			if (mobi)
 			{
 				MobilityItem::CarFuncMap::iterator iter = mobi->carFuncMap.find(record);
+				if (iter == mobi->carFuncMap.end() && fallbackRecord)
+					iter = mobi->carFuncMap.find(fallbackRecord);
 				if (iter != mobi->carFuncMap.end())
 					carFunc = &iter->second;
 			}
@@ -1554,6 +1573,36 @@ void Player::OnProgress(float deltaTime)
 	{
 		_car.Update(deltaTime);
 
+		if (IsHuman() && _race && _race->IsCampaign() && rideHeightQA::IsTarget(_car.record->GetName()))
+		{
+			const auto found = rideHeightRace.find(this);
+			if (found != rideHeightRace.end() && found->second.appliedCm < 0)
+			{
+				auto& qa = found->second;
+				float peakCompression = 0.0f;
+				for (auto i = _car.gameObj->GetWheels().begin(); i != _car.gameObj->GetWheels().end(); ++i)
+				{
+					auto* shape = (*i)->GetShape();
+					if (!shape || !shape->GetNxShape())
+						continue;
+					auto* wheel = shape->GetNxShape();
+					const float travel = wheel->getSuspensionTravel();
+					NxWheelContactData contact;
+					if (travel > 0.0f && wheel->getContact(contact) && contact.contactForce > -1000.0f)
+					{
+						const float extension = contact.contactPosition - wheel->getRadius();
+						peakCompression = std::max(peakCompression, 1.0f - extension / travel);
+					}
+				}
+				const float wanted = rideHeightQA::BodyOffsetCm(qa.appliedCm, peakCompression);
+				// Restore clearance immediately; lower smoothly once the landing settles.
+				const float effective = wanted >= qa.renderCm ? wanted :
+					std::max(wanted, qa.renderCm - std::max(0.0f, deltaTime) * 28.0f);
+				rideHeightQA::ShiftRenderBody(*_car.gameObj, effective - qa.renderCm);
+				qa.renderCm = effective;
+			}
+		}
+
 		CheatUpdate(deltaTime);
 	}
 	else
@@ -1681,6 +1730,34 @@ void Player::CreateCar(bool newRace)
 		ApplyMobility();
 	}
 
+	if (IsHuman() && _race && _race->IsCampaign() && rideHeightQA::IsTarget(_car.record->GetName()))
+	{
+		const int cm = rideHeightQA::Get(_car.record->GetName());
+		auto existing = rideHeightRace.find(this);
+		if (cm != 0 || existing != rideHeightRace.end())
+		{
+			auto& state = rideHeightRace[this];
+			if (cm != state.appliedCm || newRace)
+			{
+				rideHeightQA::ShiftRenderBody(*_car.gameObj, cm - state.renderCm);
+				state.appliedCm = cm;
+				state.renderCm = static_cast<float>(cm);
+				const float multiplier = 1.0f + rideHeightQA::DampingPercent(cm) * 0.01f;
+				for (auto iter = _car.gameObj->GetWheels().begin(); iter != _car.gameObj->GetWheels().end(); ++iter)
+				{
+					auto* shape = (*iter)->GetShape();
+					if (!shape || !shape->GetNxShape())
+						continue;
+					auto* wheel = shape->GetNxShape();
+					auto suspension = wheel->getSuspension();
+					const auto saved = state.originalDampers.emplace(wheel, suspension.damper);
+					suspension.damper = saved.first->second * multiplier;
+					wheel->setSuspension(suspension);
+				}
+			}
+		}
+	}
+
 	if (newRace)
 	{
 		WayNode* node = GetMap()->GetTrace().GetPathes().front()->GetFirst();
@@ -1695,6 +1772,7 @@ void Player::CreateCar(bool newRace)
 
 void Player::FreeCar(bool freeState)
 {
+	rideHeightRace.erase(this);
 	if (_car.mapObj)
 	{
 		MapObj* mapObj = _car.mapObj;

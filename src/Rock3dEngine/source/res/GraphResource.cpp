@@ -593,6 +593,7 @@ void MeshData::DoUpdate()
 {
 	vb.Update();
 	fb.Update();
+	const bool pilotVehicleMesh = GetFileName().find("vehicles3d") != std::string::npos;
 
 	for (unsigned i = 0; i < faceGroups.size(); ++i)
 	{
@@ -601,6 +602,16 @@ void MeshData::DoUpdate()
 		if (fg.vertexCnt == 0 || !vb.GetFormat().test(VertexData::vtPos3))
 		{
 			fg.minPos = fg.maxPos = NullVector;
+			continue;
+		}
+
+		if (pilotVehicleMesh && faceGroups.size() == 1 &&
+			fg.sFace == 0 && fg.faceCnt == static_cast<int>(fb.GetFaceCount()) &&
+			fg.sVertex == 0 && fg.vertexCnt == vb.GetVertexCount())
+		{
+			// Pilot-preview R3D meshes use every vertex in this sole face group.
+			fg.minPos = vb.GetMinPos();
+			fg.maxPos = vb.GetMaxPos();
 			continue;
 		}
 

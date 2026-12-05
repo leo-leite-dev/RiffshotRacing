@@ -25,6 +25,26 @@ namespace game
 const char* GameMode::cBusyActionStr[cBusyActionEnd] = {"baSkip", "baQueue", "baReplace"};
 const lsl::string GameMode::cPrefCameraStr[GameMode::cPrefCameraEnd] = {"pcThirdPerson", "pcIsometric"};
 
+namespace
+{
+
+const char* const cQuickVehicleShopFlag = "quick-vehicle-shop.local";
+const char* const cQuickPilotSelectionFlag = "quick-pilot-selection.local";
+
+bool IsQuickVehicleShopEnabled()
+{
+	// This ignored marker belongs beside the executable in this worktree's bin/Release.
+	return lsl::FileSystem::GetInstance()->FileExists(cQuickVehicleShopFlag);
+}
+
+bool IsQuickPilotSelectionEnabled()
+{
+	// This ignored marker belongs beside the executable in this worktree's bin/Release.
+	return lsl::FileSystem::GetInstance()->FileExists(cQuickPilotSelectionFlag);
+}
+
+}
+
 
 
 
@@ -794,14 +814,30 @@ void GameMode::StartGame()
 
 	_menu = new Menu(this);
 	_menu->SetState(Menu::msMain2);
-	_menu->ShowMusicInfo(_menuMusic->GetCurTrack().band, _menuMusic->GetCurTrack().name);
+	const bool quickPilotSelection = IsQuickPilotSelectionEnabled() && !_prefCameraAutodetect && !_discreteVideoChanged;
+	const bool quickVehicleShop = IsQuickVehicleShopEnabled() && !_prefCameraAutodetect && !_discreteVideoChanged;
+	if (!quickPilotSelection && !quickVehicleShop)
+		_menu->ShowMusicInfo(_menuMusic->GetCurTrack().band, _menuMusic->GetCurTrack().name);
 
 #ifdef STEAM_SERVICE
 	if (!_steamService->isInit())
 		_menu->ShowSteamErrorMessage();
 	else
 #endif
-		CheckStartupMenu();
+	{
+		if (quickPilotSelection)
+		{
+			LSL_LOG("local quick startup: pilot selection");
+			_menu->StartMatch(Race::rmChampionship, gdNormal, NULL, false);
+		}
+		else if (quickVehicleShop)
+		{
+			LSL_LOG("local quick startup: vehicle shop");
+			_menu->StartMatch(Race::rmChampionship, gdNormal, NULL, false, NULL, true);
+		}
+		else
+			CheckStartupMenu();
+	}
 
 #ifndef _WIN32
 	AutoRace();

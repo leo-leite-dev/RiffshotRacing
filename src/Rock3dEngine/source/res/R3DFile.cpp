@@ -40,7 +40,6 @@ void R3DMeshFile::LoadFromStream(Resource& outData, std::istream& stream)
 	outData.vb.SetVertexCount(numVerts);
 	outData.vb.Init();
 	stream.read(outData.vb.GetData(), outData.vb.GetSize());
-	outData.vb.Update();
 
 	//Index buffer
 	stream.read((char*)&numFaces, sizeof(int));
@@ -48,7 +47,6 @@ void R3DMeshFile::LoadFromStream(Resource& outData, std::istream& stream)
 	outData.fb.SetFaceCount(numFaces); 	
 	outData.fb.Init();
 	stream.read(outData.fb.GetData(), outData.fb.GetSize());
-	outData.fb.Update();
 
 	//Materials
 	outData.faceGroups.clear();
@@ -74,6 +72,7 @@ void R3DMeshFile::LoadFromStream(Resource& outData, std::istream& stream)
 	std::sort(outData.faceGroups.begin(), outData.faceGroups.end(), Pred());
 
 	//
+	// MeshData::Update below updates both buffers and computes their dimensions.
 	outData.Init();
 	outData.Update();
 

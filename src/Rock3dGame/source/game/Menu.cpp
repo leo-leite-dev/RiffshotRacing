@@ -1161,7 +1161,7 @@ void Menu::FinalizateNet()
 	GetNet()->Finalizate();
 }
 
-void Menu::StartMatch(Race::Mode mode, Difficulty difficulty, Race::Profile* profile, bool netGame, net::INetAcceptorImpl* impl)
+void Menu::StartMatch(Race::Mode mode, Difficulty difficulty, Race::Profile* profile, bool netGame, net::INetAcceptorImpl* impl, bool startAtGarage)
 {
 	if (netGame)
 	{
@@ -1177,7 +1177,7 @@ void Menu::StartMatch(Race::Mode mode, Difficulty difficulty, Race::Profile* pro
 	if (profile == NULL)
 	{
 		SetState(msRace2);
-		_raceMenu2->SetState(n::RaceMenu::msGamers);
+		_raceMenu2->SetState(startAtGarage && !netGame ? n::RaceMenu::msGarage : n::RaceMenu::msGamers);
 	}
 	else
 	{

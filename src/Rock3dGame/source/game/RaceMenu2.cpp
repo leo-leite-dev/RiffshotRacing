@@ -4,10 +4,12 @@
 #include "game/PilotCatalog.h"
 #include "game/PilotSkillVideoHost.h"
 #include "game/RaceMenu2.h"
+#include "game/RideHeightQA.h"
 #include "game/World.h"
 
 #include <cmath>
 #include <fstream>
+#include <limits>
 #include <sstream>
 
 namespace r3d
@@ -49,10 +51,11 @@ const float cPilotNameplateMaxSourceWidth = 647.0f;
 const float cPilotNameplateSourceHeight = 86.0f;
 const float cPilotPlanetRotationPeriodSeconds = 30.0f;
 const float cPilotPlanetPreviewTiltRadians = 5.0f * D3DX_PI / 36.0f;
+const float cPilotVehiclePreviewCameraPitchRadians = 12.0f * D3DX_PI / 180.0f;
 const float cPilotPlanetPolarAxisY = 0.9063077870f;
 const float cPilotPlanetPolarAxisZ = 0.4226182617f;
-const float cPilotPlanetViewportWidth = 480.0f;
-const float cPilotPlanetViewportHeight = 480.0f;
+const float cPilotPlanetViewportWidth = 510.0f;
+const float cPilotPlanetViewportHeight = 510.0f;
 const float cPilotVehicleViewportWidth = 580.0f;
 const float cPilotVehicleViewportHeight = 330.0f;
 const float cNeonKiraPlanetOpacity = 0.65f;
@@ -218,7 +221,10 @@ const PilotAtlasCrop cPilotNameplateCrops[9] = {
 bool PilotHasVehicleModel(const PilotProfile& pilot)
 {
 	return pilot.id == "axel-ryder" || pilot.id == "brok-thorn" ||
-		pilot.id == "leonard-lyon" || pilot.id == "neon-kira";
+		pilot.id == "leonard-lyon" || pilot.id == "neon-kira" ||
+		pilot.id == "rox-z7" || pilot.id == "vyra-noctis" ||
+		pilot.id == "dagger-raven" || pilot.id == "cyber-dragon" ||
+		pilot.id == "drax-mare";
 }
 
 std::string PilotPlanetAssetRoot(const PilotProfile& pilot)
@@ -244,7 +250,7 @@ std::string PilotVehicleFileRoot(const PilotProfile& pilot)
 const char* const cPilotDisplayPlatformAssetRoot =
 	"..\\..\\..\\assets\\ui\\character-selection\\platform3d\\display-platform\\";
 const char* const cPilotDisplayPlatformFileRoot =
-	"..\\..\\assets\\ui\\character-selection\\platform3d\\display-platform\\";
+	"..\\..\\..\\assets\\ui\\character-selection\\platform3d\\display-platform\\";
 
 std::string PilotPortraitPath(const PilotProfile& pilot)
 {
@@ -555,11 +561,6 @@ D3DXVECTOR2 SelectionGuiPosition(float scale, float offsetX, float offsetY, floa
 	return D3DXVECTOR2(offsetX + x * scale, offsetY + y * scale);
 }
 
-std::string VehiclePerformanceAccelerationLabel()
-{
-	return std::string("ACELERA") + static_cast<char>(0xc7) + static_cast<char>(0xc3) + "O";
-}
-
 int PilotCatalogIndexByGamerId(int gamerId)
 {
 	const std::vector<PilotProfile>& pilots = GetPilotCatalog();
@@ -718,11 +719,39 @@ void CarFrame::SetCar(Garage::Car* value, const D3DXCOLOR& color, bool secret)
 				wheelOffs = abs((*iter)->GetPos().z) + (*iter)->GetShape()->GetRadius() + (*iter)->GetOffset().z;
 			}
 
-			const float garagePreviewOffset = _car->GetRecord()->GetName() == "axel" ? -0.18f : 0.0f;
-			_carMapObj->GetGameObj().SetWorldPos(D3DXVECTOR3(0, 0, wheelOffs - 0.71f + garagePreviewOffset));
+			const bool isAxel = _car->GetRecord()->GetName() == "axel";
+			D3DXVECTOR3 previewPos(0, 0, wheelOffs - 0.71f);
+			gameCar.SetWorldPos(previewPos);
+			if (isAxel)
+			{
+				// The garage platform under all four tires is z=-0.695.
+				// Ground the preview against the rendered tire bounds rather than the PhysX radius.
+				const float floorZ = _garageMapObj->GetGameObj().GetWorldPos().z - 0.695f;
+				float bottom = std::numeric_limits<float>::max();
+				for (auto it = gameCar.GetWheels().begin(); it != gameCar.GetWheels().end(); ++it)
+					bottom = std::min(bottom, (*it)->GetGrActor().GetWorldAABB(true).min.z);
+				if (bottom != std::numeric_limits<float>::max())
+				{
+					previewPos.z += floorZ - bottom;
+					gameCar.SetWorldPos(previewPos);
+					for (auto it = gameCar.GetWheels().begin(); it != gameCar.GetWheels().end(); ++it)
+					{
+						auto& wheel = (*it)->GetGrActor();
+						const float gap = wheel.GetWorldAABB(true).min.z - floorZ;
+						if (std::abs(gap) < 0.12f)
+						{
+							auto pos = wheel.GetPos();
+							pos.z -= gap;
+							wheel.SetPos(pos);
+						}
+					}
+				}
+			}
 			_carMapObj->GetGameObj().GetGrActor().SetVisible(visible());
 
 			SetCarColor(color);
+			if (rideHeightQA::IsTarget(_car->GetRecord()->GetName()))
+				AdjustRideHeightBody(rideHeightQA::Get(_car->GetRecord()->GetName()));
 		}
 
 		_secretMapObj->GetGameObj().GetGrActor().SetVisible(_car && secret);
@@ -732,6 +761,12 @@ void CarFrame::SetCar(Garage::Car* value, const D3DXCOLOR& color, bool secret)
 void CarFrame::SetCar(MapObjRec* value, const D3DXCOLOR& color, bool secret)
 {
 	SetCar(menu()->GetRace()->GetGarage().FindCar(value), color, secret);
+}
+
+void CarFrame::AdjustRideHeightBody(int deltaCm)
+{
+	if (_carMapObj)
+		rideHeightQA::ShiftRenderBody(_carMapObj->GetGameObj<RockCar>(), deltaCm);
 }
 
 D3DXCOLOR CarFrame::GetCarColor()
@@ -1087,6 +1122,26 @@ GarageFrame::GarageFrame(Menu* menu, RaceMenu* raceMenu, gui::Widget* parent): M
 	gui::Material* buyHover = _menuItems[miBuy]->GetOrCreateSel();
 	buyHover->SetBlending(gui::Material::bmAdditive);
 	buyHover->SetColor(D3DXCOLOR(0x39fff4db));
+
+	_rideHeightLabel = NULL;
+	for (int i = 0; i < 3; ++i)
+		_rideHeightButtons[i] = NULL;
+	if (rideHeightQA::Enabled())
+	{
+		_rideHeightLabel = menu->CreateLabel("ALTURA VISUAL  0 cm", root(), "Small", NullVec2,
+			gui::Text::haCenter, gui::Text::vaCenter, D3DXCOLOR(0xffffd84d));
+		_rideHeightLabel->SetAnchor(gui::Widget::waNone);
+		_rideHeightLabel->SetAlign(gui::Widget::waNone);
+		const char* captions[3] = {"- 1 cm", "+ 1 cm", "PADRAO"};
+		for (int i = 0; i < 3; ++i)
+		{
+			_rideHeightButtons[i] = menu->CreateMenuButton(svNull, "Small", "", "", root(),
+				this, IdentityVec2, gui::Button::bsSelAnim, clrWhite);
+			_rideHeightButtons[i]->SetText(captions[i]);
+			_rideHeightButtons[i]->SetAnchor(gui::Widget::waNone);
+			_rideHeightButtons[i]->SetAlign(gui::Widget::waNone);
+		}
+	}
 
 	gui::Widget* labelsParent[cLabelEnd] = {_headerBg, _hudFrame, _hudFrame, _hudFrame};
 	for (int i = 0; i < cLabelEnd; ++i)
@@ -1841,6 +1896,19 @@ void GarageFrame::OnShow(bool value)
 
 void GarageFrame::OnAdjustLayout(const D3DXVECTOR2& vpSize)
 {
+	if (_rideHeightLabel)
+	{
+		const float s = std::min(vpSize.x / 1280.0f, vpSize.y / 720.0f);
+		const float x = vpSize.x * 0.22f;
+		const float y = vpSize.y * 0.27f;
+		_rideHeightLabel->SetPos(D3DXVECTOR2(x, y));
+		_rideHeightLabel->SetSize(D3DXVECTOR2(345.0f * s, 24.0f * s));
+		for (int i = 0; i < 3; ++i)
+		{
+			_rideHeightButtons[i]->SetPos(D3DXVECTOR2(x + (i - 1) * 77.0f * s, y + 29.0f * s));
+			_rideHeightButtons[i]->SetSize(D3DXVECTOR2(74.0f * s, 28.0f * s));
+		}
+	}
 	const float scale = std::min(vpSize.x / cVehicleShopCardWidth,
 		vpSize.y / cVehicleShopCardHeight);
 	if (scale <= 0.0f)
@@ -2142,6 +2210,7 @@ void GarageFrame::OnInvalidate()
 	LSL_ASSERT(car());
 
 	_raceMenu->carFrame()->SetSlots(NULL, true);
+	UpdateRideHeightControls();
 
 	std::string carName = car()->GetRecord()->GetName();
 	for (size_t i = 0; i < carName.size(); ++i)
@@ -2187,6 +2256,22 @@ void GarageFrame::OnInvalidate()
 	UpdateShopBalance();
 }
 
+void GarageFrame::UpdateRideHeightControls()
+{
+	if (!_rideHeightLabel)
+		return;
+	const bool available = car() && !_carData.locked &&
+		rideHeightQA::IsTarget(car()->GetRecord()->GetName());
+	const int cm = available ? rideHeightQA::Get(car()->GetRecord()->GetName()) : 0;
+	_rideHeightLabel->SetVisible(available);
+	_rideHeightLabel->SetText(lsl::StrFmt("ALTURA %+d cm   |   AMORT. +%d%%", cm, rideHeightQA::DampingPercent(cm)));
+	for (int i = 0; i < 3; ++i)
+	{
+		_rideHeightButtons[i]->SetVisible(available);
+		menu()->SetButtonEnabled(_rideHeightButtons[i], available && (i == 0 ? cm > -8 : (i == 1 ? cm < 6 : cm != rideHeightQA::DefaultCm(car()->GetRecord()->GetName()))));
+	}
+}
+
 bool GarageFrame::OnClick(gui::Widget* sender, const gui::MouseClick& mClick)
 {
 	for (unsigned i = 0; i < 2; ++i)
@@ -2196,6 +2281,21 @@ bool GarageFrame::OnClick(gui::Widget* sender, const gui::MouseClick& mClick)
 				SwitchCar(i == 0 ? -1 : 1);
 			return true;
 		}
+	if (_rideHeightLabel && car() && !_carData.locked &&
+		rideHeightQA::IsTarget(car()->GetRecord()->GetName()))
+	{
+		for (int i = 0; i < 3; ++i)
+		{
+			if (sender != _rideHeightButtons[i])
+				continue;
+			const auto& key = car()->GetRecord()->GetName();
+			const int before = rideHeightQA::Get(key);
+			const int after = rideHeightQA::Set(key, i == 2 ? rideHeightQA::DefaultCm(key) : before + (i == 0 ? -1 : 1));
+			_raceMenu->carFrame()->AdjustRideHeightBody(after - before);
+			UpdateRideHeightControls();
+			return true;
+		}
+	}
 	ColorSelectorVisual* colorVisual = FindColorSelectorVisual(sender);
 	if (colorVisual)
 	{
@@ -2541,8 +2641,8 @@ WorkshopFrame::WorkshopFrame(Menu* menu, RaceMenu* raceMenu, gui::Widget* parent
 	}
 
 	gui::Widget* labelsParent[cLabelEnd] = {_topPanel, _moneyBg, _bottomPanel};
-	for (int i = 0; i < cLabelEnd; ++i)	
-		_labels[i] = menu->CreateLabel(strLabels[i], labelsParent[i], fontLabels[i], NullVec2, horLabels[i], vertLabels[i], colorLabels[i]);	
+	for (int i = 0; i < cLabelEnd; ++i)
+		_labels[i] = menu->CreateLabel(strLabels[i], labelsParent[i], fontLabels[i], NullVec2, horLabels[i], vertLabels[i], colorLabels[i]);
 	_labels[mlHint]->SetWordWrap(true);
 
 	_dragItem.viewport = menu->CreateViewPort3d(root(), NULL, "", gui::ViewPort3d::msStatic);
@@ -3503,7 +3603,7 @@ void WorkshopFrame::OnProcessEvent(unsigned id, EventData* data)
 PilotPlanetScene* GamersFrame::CreatePilotPlanetScene(int pilotIndex, bool vehicle)
 {
 	const std::vector<PilotProfile>& pilots = GetPilotCatalog();
-	if (pilotIndex < 0 || pilotIndex >= static_cast<int>(pilots.size()) || pilots[pilotIndex].id == "rox-z7")
+	if (pilotIndex < 0 || pilotIndex >= static_cast<int>(pilots.size()))
 		return NULL;
 
 	const PilotProfile& pilot = pilots[pilotIndex];
@@ -3681,7 +3781,6 @@ PilotPlanetScene* GamersFrame::CreatePilotPlanetScene(int pilotIndex, bool vehic
 			if (!resources->GetMeshLib().Find(meshName))
 				resources->GetMeshLib().LoadMesh(meshName, false, false, false);
 		}
-
 	gui::ViewPort3d* viewport = vehicle ? _vehicleViewport : _planetViewport;
 	gui::Context& context = viewport->GetBox()->GetContext();
 	PilotPlanetScene* scene = new PilotPlanetScene(vehicle);
@@ -3689,6 +3788,16 @@ PilotPlanetScene* GamersFrame::CreatePilotPlanetScene(int pilotIndex, bool vehic
 	{
 		scene->sceneRoot = context.CreateDummy3d();
 		viewport->GetBox()->InsertChild(scene->sceneRoot);
+		if (vehicle)
+		{
+			// Tilt the preview group to simulate a slightly elevated camera.
+			// Keeping this on the scene root leaves the vehicle's Y-axis spin intact.
+			const D3DXVECTOR3 cameraPitchAxis(1.0f, 0.0f, 0.0f);
+			D3DXQUATERNION cameraPitch;
+			D3DXQuaternionRotationAxis(&cameraPitch, &cameraPitchAxis,
+				cPilotVehiclePreviewCameraPitchRadians);
+			scene->sceneRoot->SetRot(cameraPitch);
+		}
 		scene->spinRoot = context.CreateDummy3d();
 		scene->sceneRoot->InsertChild(scene->spinRoot);
 		scene->transformRoot = context.CreateDummy3d();
@@ -3746,7 +3855,6 @@ PilotPlanetScene* GamersFrame::CreatePilotPlanetScene(int pilotIndex, bool vehic
 			else
 				scene->transformRoot->InsertChild(scene->nodes[*nodeIndex]);
 		}
-
 		for (std::vector<PrimitiveRecord>::const_iterator primitive = primitives.begin(); primitive != primitives.end(); ++primitive)
 		{
 			const MaterialRecord* material = primitive->material >= 0 ? &materials[primitive->material] : NULL;
@@ -3763,7 +3871,9 @@ PilotPlanetScene* GamersFrame::CreatePilotPlanetScene(int pilotIndex, bool vehic
 					? (material->emissiveImage != "-" ? material->emissiveImage : material->baseImage)
 					: material->baseImage)
 				: "-";
-			graph::Tex2DResource* texture = imageFile != "-" ? menu()->GetTexture(directory + imageFile) : NULL;
+			graph::Tex2DResource* texture = NULL;
+			if (imageFile != "-")
+				texture = menu()->GetTexture(directory + imageFile);
 
 			if (primitive->kind == "POINTS")
 			{
@@ -3775,6 +3885,13 @@ PilotPlanetScene* GamersFrame::CreatePilotPlanetScene(int pilotIndex, bool vehic
 					!pointFile.read(reinterpret_cast<char*>(&pointVersion), sizeof(pointVersion)) || pointVersion != 1 ||
 					!pointFile.read(reinterpret_cast<char*>(&pointCount), sizeof(pointCount)))
 					throw lsl::Error("invalid native point cloud: " + pointPath);
+				const size_t pointRecordSize = sizeof(float) * 3 + sizeof(DWORD);
+				if (pointCount > std::numeric_limits<size_t>::max() / pointRecordSize)
+					throw lsl::Error("native point cloud is too large: " + pointPath);
+				std::vector<char> pointData(static_cast<size_t>(pointCount) * pointRecordSize);
+				if (pointCount > 0 &&
+					!pointFile.read(&pointData[0], static_cast<std::streamsize>(pointData.size())))
+					throw lsl::Error("truncated native point cloud: " + pointPath);
 				gui::VBuf3d* points = context.CreateVBuf3d();
 				graph::VBMesh* pointMesh = points->GetOrCreateMesh();
 				pointMesh->primitiveType = D3DPT_POINTLIST;
@@ -3785,19 +3902,36 @@ PilotPlanetScene* GamersFrame::CreatePilotPlanetScene(int pilotIndex, bool vehic
 				vertexData->SetFormat(format);
 				vertexData->SetVertexCount(pointCount);
 				vertexData->Init();
+				if (pointCount > 0)
+					memcpy(vertexData->GetData(), &pointData[0], pointData.size());
 				D3DXCOLOR pointColorFactor = material ? material->color : clrWhite;
 				if (pilot.id == "neon-kira")
 					pointColorFactor.a = cNeonKiraPlanetOpacity;
-				for (unsigned i = 0; i < pointCount; ++i)
+				const bool alphaOnlyColorFactor = pointColorFactor.r == 1.0f &&
+					pointColorFactor.g == 1.0f && pointColorFactor.b == 1.0f;
+				const bool applyColorFactor = !alphaOnlyColorFactor || pointColorFactor.a != 1.0f;
+				if (applyColorFactor)
 				{
-					float point[3];
-					DWORD diffuse = 0xffffffff;
-					if (!pointFile.read(reinterpret_cast<char*>(point), sizeof(point)) ||
-						!pointFile.read(reinterpret_cast<char*>(&diffuse), sizeof(diffuse)))
-						throw lsl::Error("truncated native point cloud: " + pointPath);
-					memcpy(vertexData->GetVertex(i, res::VertexData::vtPos3), point, sizeof(point));
-					diffuse = ApplyPointColorFactor(diffuse, pointColorFactor);
-					memcpy(vertexData->GetVertex(i, res::VertexData::vtColor), &diffuse, sizeof(diffuse));
+					char* const vertexDataBytes = static_cast<char*>(vertexData->GetData());
+					for (unsigned i = 0; i < pointCount; ++i)
+					{
+						char* const colorBytes = vertexDataBytes +
+							static_cast<size_t>(i) * pointRecordSize + sizeof(float) * 3;
+						DWORD diffuse = 0;
+						memcpy(&diffuse, colorBytes, sizeof(diffuse));
+						if (alphaOnlyColorFactor)
+						{
+							const float alpha = static_cast<float>((diffuse >> 24) & 0xff) *
+								pointColorFactor.a;
+							const BYTE adjustedAlpha = static_cast<BYTE>(
+								std::min(255.0f, alpha) + 0.5f);
+							diffuse = (diffuse & 0x00ffffff) |
+								(static_cast<DWORD>(adjustedAlpha) << 24);
+						}
+						else
+							diffuse = ApplyPointColorFactor(diffuse, pointColorFactor);
+						memcpy(colorBytes, &diffuse, sizeof(diffuse));
+					}
 				}
 				vertexData->Update();
 				gui::Material* pointMaterial = points->GetOrCreateMaterial();
@@ -3847,7 +3981,6 @@ PilotPlanetScene* GamersFrame::CreatePilotPlanetScene(int pilotIndex, bool vehic
 				scene->nodes[primitive->node]->InsertChild(backFace);
 			}
 		}
-
 		if (vehicle)
 		{
 			ResourceManager* platformResources = menu()->GetGame()->GetWorld()->GetResManager();
@@ -4192,7 +4325,7 @@ void GamersFrame::OnAdjustLayout(const D3DXVECTOR2& vpSize)
 	_background->SetSize(D3DXVECTOR2(vpSize.x, vpSize.y + backgroundOverscanY));
 	_backgroundFill->SetPos(vpSize / 2.0f);
 	_backgroundFill->SetSize(vpSize);
-	_planetViewportCenter = SelectionGuiPosition(scale, offsetX, offsetY, 827.0f, 167.0f);
+	_planetViewportCenter = SelectionGuiPosition(scale, offsetX, offsetY, 872.0f, 182.0f);
 	_planetViewportLayoutScale = scale;
 	LayoutPilotPlanetViewport();
 	// The vehicle preview sits on the center of the circular display platform,
@@ -5146,7 +5279,7 @@ AngarFrame::AngarFrame(Menu* menu, RaceMenu* raceMenu, gui::Widget* parent): Men
 	}
 
 	gui::Widget* labelsParent[cLabelEnd] = {_planetInfo, _planetInfo, _planetInfo};
-	for (int i = 0; i < cLabelEnd; ++i)	
+	for (int i = 0; i < cLabelEnd; ++i)
 		_labels[i] = menu->CreateLabel(strLabels[i], labelsParent[i], fontLabels[i], NullVec2, horLabels[i], vertLabels[i], colorLabels[i]);
 	_labels[mlBossInfo]->SetAlign(gui::Widget::waLeftTop);
 	_labels[mlBossInfo]->SetWordWrap(true);	
@@ -5622,7 +5755,7 @@ AchievmentFrame::AchievmentFrame(Menu* menu, RaceMenu* raceMenu, gui::Widget* pa
 	}
 
 	gui::Widget* labelsParent[cLabelEnd] = {_bottomPanel, _panel};
-	for (int i = 0; i < cLabelEnd; ++i)	
+	for (int i = 0; i < cLabelEnd; ++i)
 		_labels[i] = menu->CreateLabel(strLabels[i], labelsParent[i], fontLabels[i], NullVec2, horLabels[i], vertLabels[i], colorLabels[i]);
 }
 
@@ -5990,7 +6123,7 @@ RaceMainFrame::RaceMainFrame(Menu* menu, RaceMenu* raceMenu, gui::Widget* parent
 		_menuItems[i] = _raceMenu->CreateMenuButton(menuItemsIcon[i], _bottomPanel, this);
 
 	gui::Widget* labelsParent[cLabelEnd] = {_topPanel, _topPanel, _topPanel, _topPanel, _topPanel, _moneyBg, _topPanel, _topPanel};
-	for (int i = 0; i < cLabelEnd; ++i)	
+	for (int i = 0; i < cLabelEnd; ++i)
 		_labels[i] = menu->CreateLabel(strLabels[i], labelsParent[i], fontLabels[i], NullVec2, horLabels[i], vertLabels[i], colorLabels[i]);
 
 	_netInfo = menu->CreateLabel(svNull, _topPanel, "Small", NullVec2, gui::Text::haLeft, gui::Text::vaTop);
@@ -6168,7 +6301,7 @@ void RaceMainFrame::OnAdjustLayout(const D3DXVECTOR2& vpSize)
 	}
 
 	const float frameImagesPos[3] = {-550.0f, 475.0f, 590.0f};
-	for (int i = 0; i < 3; ++i)
+	for (int i = 0; i < 2; ++i)
 		_photoImages[i]->SetPos(D3DXVECTOR2(frameImagesPos[i], 87));
 
 	_wheater->SetPos(D3DXVECTOR2(-282.0f, 112.0f));
@@ -6196,7 +6329,7 @@ void RaceMainFrame::OnAdjustLayout(const D3DXVECTOR2& vpSize)
 	_viewportCar->SetPos(D3DXVECTOR2(605.0f, 87.0f));	
 	_viewportCar->SetSize(menu()->StretchImage(IdentityVec2, _frameImages[2]->GetSize(), true, true));
 
-	float leftSpace = vpSize.y - _topPanel->GetSize().y - _bottomPanel->GetSize().y - _stateBg->GetSize().y;	
+	float leftSpace = vpSize.y - _topPanel->GetSize().y - _bottomPanel->GetSize().y - _stateBg->GetSize().y;
 	for (int i = 0; i < (int)_players.size(); ++i)
 	{
 		D3DXVECTOR2 size = _players[i].bg->GetSize();
@@ -6249,8 +6382,6 @@ void RaceMainFrame::OnInvalidate()
 		else
 		{
 			menu()->SetButtonEnabled(_menuItems[i], !raceReady);
-			gui::PlaneFon* plane = static_cast<gui::PlaneFon*>(_menuItems[i]->GetChildren().front());
-			plane->GetMaterial().SetAlpha(!raceReady ? 1.0f : 0.25f);
 		}
 	}
 
@@ -6600,13 +6731,34 @@ void RaceMenu::CreateCar(gui::ViewPort3d* viewport, Garage::Car* car, const D3DX
 		{
 			std::vector<D3DXVECTOR3> wheels;
 			CarWheels::LoadPosTo(car->GetWheels(), wheels);
+			static const char* const axelWheelV2Meshes[] = {
+				"Car\\axelWheelFront.r3d", "Car\\axelWheelFrontRight.r3d",
+				"Car\\axelWheelRear.r3d", "Car\\axelWheelRearRight.r3d"
+			};
+			bool axelWheelV2 = false;
+			if (car->GetRecord() && car->GetRecord()->GetName() == "axel")
+			{
+				std::ifstream axlePositions("Data\\Car\\axelWheelV2Positions.txt");
+				std::vector<D3DXVECTOR3> visualPositions(4);
+				ComplexMeshLib& meshes = _menu->GetGame()->GetWorld()->GetResManager()->GetMeshLib();
+				axelWheelV2 = !!axlePositions;
+				for (unsigned i = 0; axelWheelV2 && i < 4; ++i)
+				{
+					D3DXVECTOR3& p = visualPositions[i];
+					axelWheelV2 = meshes.Find(axelWheelV2Meshes[i]) &&
+						!!(axlePositions >> p.x >> p.y >> p.z) &&
+						std::isfinite(p.x) && std::isfinite(p.y) && std::isfinite(p.z);
+				}
+				if (axelWheelV2)
+					wheels.swap(visualPositions);
+			}
 			for (unsigned i = 0; i < wheels.size(); ++i)
 			{
-				gui::Mesh3d* wheel = _menu->CreateMesh3d(viewport, car->GetWheel(), !car->GetBodies().empty() ? car->GetBodies().front().texture : 0);
+				gui::Mesh3d* wheel = _menu->CreateMesh3d(viewport, axelWheelV2 ? _menu->GetMesh(axelWheelV2Meshes[i]) : car->GetWheel(), !car->GetBodies().empty() ? car->GetBodies().front().texture : 0);
 				wheel->GetMaterial()->GetSampler().SetColorMode(graph::BaseSampler::tmReplace);
 				wheel->GetMaterial()->GetSampler().SetFiltering(graph::BaseSampler::sfAnisotropic);
 				wheel->SetPos(wheels[i]);
-				if (wheels[i].y < 0)
+				if (wheels[i].y < 0 && !axelWheelV2)
 				{
 					wheel->SetScale(D3DXVECTOR3(1.0f, -1.0f, 1.0f));
 					wheel->invertCullFace = true;
