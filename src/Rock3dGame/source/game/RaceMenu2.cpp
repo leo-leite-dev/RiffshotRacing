@@ -1088,6 +1088,10 @@ GarageFrame::GarageFrame(Menu* menu, RaceMenu* raceMenu, gui::Widget* parent): M
 	buyHover->SetBlending(gui::Material::bmAdditive);
 	buyHover->SetColor(D3DXCOLOR(0x39fff4db));
 
+	gui::Widget* labelsParent[cLabelEnd] = {_headerBg, _hudFrame, _hudFrame, _hudFrame};
+	for (int i = 0; i < cLabelEnd; ++i)
+		_labels[i] = menu->CreateLabel(strLabels[i], labelsParent[i], fontLabels[i], NullVec2, horLabels[i], vertLabels[i], colorLabels[i]);
+	_labels[mlCarName]->SetText("");
 	_labels[mlCarInfo]->SetWordWrap(true);
 	_labels[mlCarInfo]->SetFlag(gui::Widget::wfClientClip, true);
 	std::string priceCaption("PRE");
