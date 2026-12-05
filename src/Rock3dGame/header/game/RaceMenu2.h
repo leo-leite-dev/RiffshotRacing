@@ -88,6 +88,40 @@ private:
 		bool locked;
 	};
 
+	struct ColorSelectorVisual
+	{
+		ColorSelectorVisual(): button(NULL), tint(NULL), overlay(NULL),
+			colorIndex(0), displaySlot(0), hovered(false), pressed(false),
+			selectionAnimation(false), frameIndex(0), frameElapsed(0.0f) {}
+
+		gui::Button* button;
+		gui::PlaneFon* tint;
+		gui::PlaneFon* overlay;
+		unsigned colorIndex;
+		unsigned displaySlot;
+		bool hovered;
+		bool pressed;
+		bool selectionAnimation;
+		unsigned frameIndex;
+		float frameElapsed;
+		std::string overlayPath;
+	};
+
+	struct ColorSelectorArrowVisual
+	{
+		ColorSelectorArrowVisual(): button(NULL), overlay(NULL), hovered(false),
+			pressed(false), clickAnimation(false), frameIndex(0), frameElapsed(0.0f) {}
+
+		gui::Button* button;
+		gui::PlaneFon* overlay;
+		bool hovered;
+		bool pressed;
+		bool clickAnimation;
+		unsigned frameIndex;
+		float frameElapsed;
+		std::string overlayPath;
+	};
+
 	typedef std::list<CarData> Cars;
 private:
 	RaceMenu* _raceMenu;	
@@ -105,22 +139,31 @@ private:
 	gui::PlaneFon* _rightPanel;
 	gui::PlaneFon* _headerBg;
 	gui::Label* _balanceTitle;
+	gui::PlaneFon* _balanceDivider;
+	gui::Button* _shopCarArrows[2];
 	gui::PlaneFon* _balanceIcon;
 	gui::Label* _balanceValue;
 	gui::PlaneFon* _priceIcon;
 	gui::Label* _priceText;
 	gui::Label* _priceUnavailable;
+	bool _shopMoneyLayoutPending = false;
 	float _hudLayoutScale;
 	float _topLayoutScale;
 	gui::PlaneFon* _performanceCard;
 	gui::PlaneFon* _performanceIcons[4];
-	gui::Label* _performanceLabels[7];
-	gui::ProgressBar* _performanceBars[3];
+	gui::Label* _performanceStaticLabels[4];
+	gui::Label* _performanceLabels[3];
+	enum { cPerformanceSegments = 10 };
+	gui::ProgressBar* _performanceBars[3][cPerformanceSegments];
 
 	gui::Button* _colorScrollUp;
 	gui::Button* _colorScrollDown;
 	gui::Grid* _colorGrid;
 	unsigned _colorCarouselOffset;
+	float _colorSelectorLayoutScale;
+	std::vector<ColorSelectorVisual> _colorSelectorVisuals;
+	ColorSelectorArrowVisual _colorArrowVisuals[2];
+	gui::PlaneFon* _colorEmptySlotOverlays[7];
 	gui::Grid* _carGrid;
 
 	gui::PlaneFon* AddCar(gui::Grid* grid, Garage::Car* car, bool locked);
@@ -135,6 +178,16 @@ private:
 	void UpdateColorList();
 	void RefreshColorList();
 	void UpdateColorCarouselControls();
+	void LayoutColorSelectorVisuals();
+	void UpdateColorSelectorVisuals();
+	void UpdateColorSelectorAnimations(float deltaTime);
+	void SetColorSelectorOverlay(gui::PlaneFon* overlay, std::string& currentPath,
+		const std::string& path);
+	ColorSelectorVisual* FindColorSelectorVisual(gui::Widget* widget);
+	bool IsColorSelectorSlotHit(const ColorSelectorVisual& visual,
+		const D3DXVECTOR2& localPoint) const;
+	void StartColorSelectionAnimation(ColorSelectorVisual& visual);
+	void StartColorArrowAnimation(ColorSelectorArrowVisual& visual);
 	void SelectColor(const D3DXCOLOR& value);
 	void UpdateShopPriceText();
 	void UpdateShopBalance();
@@ -147,6 +200,10 @@ protected:
 	virtual void OnAdjustLayout(const D3DXVECTOR2& vpSize);
 	virtual void OnInvalidate();
 	virtual bool OnClick(gui::Widget* sender, const gui::MouseClick& mClick);	
+	virtual bool OnMouseEnter(gui::Widget* sender, const gui::MouseMove& mMove);
+	virtual void OnMouseLeave(gui::Widget* sender, bool wasReset);
+	virtual bool OnMouseOver(gui::Widget* sender, const gui::MouseMove& mMove);
+	virtual bool OnMouseClick(gui::Widget* sender, const gui::MouseClick& mClick);
 	virtual void OnFocusChanged(gui::Widget* sender);
 
 	Garage::Car* car();
@@ -156,6 +213,7 @@ public:
 	virtual ~GarageFrame();
 
 	void SwitchCar(int direction);
+	void OnProgress(float deltaTime);
 	void OnProcessNetEvent(unsigned id, NetEventData* data);
 };
 

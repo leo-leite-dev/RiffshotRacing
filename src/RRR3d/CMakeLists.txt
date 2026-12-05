@@ -31,6 +31,8 @@ add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E make_directory "${VEHICLE_SHOP_UI_RUNTIME_DIR}"
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
         "${VEHICLE_SHOP_UI_ASSET_DIR}/vehicle_shop_bottom_card.png"
+        "${VEHICLE_SHOP_UI_ASSET_DIR}/vehicle_shop_bordeaux_final_top_hud.png"
+        "${VEHICLE_SHOP_UI_ASSET_DIR}/vehicle_shop_buy_overlay.png"
         "${VEHICLE_SHOP_UI_RUNTIME_DIR}"
     COMMAND ${CMAKE_COMMAND} -E copy_directory
         "${VEHICLE_PERFORMANCE_UI_ASSET_DIR}"

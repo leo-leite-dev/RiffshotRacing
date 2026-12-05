@@ -2545,6 +2545,14 @@ void ResourceManager::LoadGUI()
 	LoadImage("GUI\\header2.png", 1, false, false, -1, true);	
 	LoadImage("GUI\\lock.png", 1, false, false, -1, true);
 	LoadImage("GUI\\RiffshotShop\\vehicle_shop_bottom_card.png", 1, false, false, -1, true);
+	LoadImage("GUI\\RiffshotShop\\vehicle_shop_bordeaux_final_top_hud.png", 1, false, false, -1, true);
+	LoadImage("GUI\\RiffshotShop\\vehicle_shop_buy_overlay.png", 1, false, false, -1, true);
+	LoadImage("GUI\\RiffshotShop\\Performance\\damage.png", 1, false, false, -1, true);
+	LoadImage("GUI\\RiffshotShop\\Performance\\speed_segment.png", 1, false, false, -1, true);
+	LoadImage("GUI\\RiffshotShop\\Performance\\armor_segment.png", 1, false, false, -1, true);
+	LoadImage("GUI\\RiffshotShop\\Performance\\damage_segment.png", 1, false, false, -1, true);
+	LoadImage("GUI\\RiffshotShop\\Performance\\empty_segment.png", 1, false, false, -1, true);
+	LoadImage("GUI\\RiffshotShop\\Top\\slot_bordeaux_selected.png", 1, true, false, -1, true);
 	LoadImage("GUI\\RiffshotShop\\Performance\\vehicle_performance_card.png", 1, false, false, -1, true);
 	LoadImage("GUI\\RiffshotShop\\Performance\\header.png", 1, false, false, -1, true);
 	LoadImage("GUI\\RiffshotShop\\Performance\\speed.png", 1, false, false, -1, true);
@@ -2553,6 +2561,33 @@ void ResourceManager::LoadGUI()
 	LoadImage("GUI\\RiffshotShop\\Performance\\bar_fill_masked.png", 1, false, false, -1, true);
 	LoadImage("GUI\\RiffshotShop\\ColorSelector\\color_selector_frame.png", 1, true, false, -1, true);
 	LoadImage("GUI\\RiffshotShop\\ColorSelector\\color_slot_fill.png", 1, true, false, -1, true);
+	const char* const colorSelectorSlotStates[] = {
+		"idle", "hover", "pressed", "selected", "selected_hover", "disabled",
+		"select_00", "select_01", "select_02", "select_03"
+	};
+	const std::string swatchRoot = "GUI\\RiffshotShop\\ColorSelector\\Rounded\\";
+	LoadImage(swatchRoot + "tint.png", 1, true, false, -1, true);
+	for (const char* state : colorSelectorSlotStates)
+		LoadImage(swatchRoot + state + ".png", 1, true, false, -1, true);
+	const char* const colorSelectorArrowStates[] = {
+		"idle", "hover", "pressed", "disabled", "press_00", "press_01",
+		"press_02", "press_03", "press_04", "press_05"
+	};
+	const char* const colorSelectorArrowNames[] = {"up", "down"};
+	for (unsigned arrow = 0; arrow < 2; ++arrow)
+	{
+		std::string arrowRoot =
+			"GUI\\RiffshotShop\\ColorSelector\\HudPack\\sprites\\arrows\\";
+		arrowRoot += colorSelectorArrowNames[arrow];
+		arrowRoot += "\\";
+		for (unsigned state = 0;
+			state < sizeof(colorSelectorArrowStates) / sizeof(colorSelectorArrowStates[0]);
+			++state)
+		{
+			LoadImage(arrowRoot + colorSelectorArrowStates[state] + ".png",
+				1, true, false, -1, true);
+		}
+	}
 	LoadImage("GUI\\RiffshotShop\\Top\\header_layout_background.png", 1, true, false, -1, true);
 	LoadImage("GUI\\RiffshotShop\\Top\\header_dynamic_background.png", 1, true, false, -1, true);
 	LoadImage("GUI\\RiffshotShop\\Top\\header_hit_target.png", 1, true, false, -1, true);
@@ -2755,12 +2790,16 @@ void ResourceManager::LoadGUI()
 	LoadFont("ShopName", 76, FW_BOLD, true, "Arial Black");
 	LoadFont("ShopPrice", 36, FW_BOLD, true, "Arial Black");
 	LoadFont("ShopBalanceTitle", 24, FW_BOLD, true, "Arial Black");
-	LoadFont("ShopPerformanceHeader", 20, FW_BOLD, true, "Arial Black");
-	LoadFont("ShopPerformanceHeaderCompact", 16, FW_BOLD, true, "Arial Black");
-	LoadFont("ShopPerformanceBody", 16, FW_BOLD, true, "Arial Black");
-	LoadFont("ShopPerformanceBodyCompact", 12, FW_BOLD, true, "Arial Black");
-	LoadFont("ShopPerformanceValue", 18, FW_BOLD, true, "Arial Black");
-	LoadFont("ShopPerformanceValueCompact", 14, FW_BOLD, true, "Arial Black");
+	LoadFont("ShopBalanceAmountCompact", 30, FW_BOLD, true, "Arial Black");
+	LoadFont("ShopBalanceAmountSmall", 24, FW_BOLD, true, "Arial Black");
+	LoadFont("ShopBalanceMicro", 11, FW_BOLD, true, "Arial Black");
+	LoadFont("ShopBalanceMicroWideAmount", 10, FW_BOLD, true, "Arial Black");
+	LoadFont("ShopPerformanceHeader", 30, FW_BOLD, true, "Arial Black");
+	LoadFont("ShopPerformanceHeaderCompact", 23, FW_BOLD, true, "Arial Black");
+	LoadFont("ShopPerformanceBody", 19, FW_BOLD, true, "Arial Black");
+	LoadFont("ShopPerformanceBodyCompact", 15, FW_BOLD, true, "Arial Black");
+	LoadFont("ShopPerformanceValue", 23, FW_BOLD, true, "Arial Black");
+	LoadFont("ShopPerformanceValueCompact", 19, FW_BOLD, true, "Arial Black");
 	//
 	LoadFont("Item", 32, 0, false, "Verdana");
 	//14
