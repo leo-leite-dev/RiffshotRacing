@@ -6,7 +6,10 @@
 #include "game/RaceMenu2.h"
 #include "game/World.h"
 
+#include <chrono>
 #include <cmath>
+#include <cstdlib>
+#include <cstring>
 #include <fstream>
 #include <sstream>
 
@@ -55,6 +58,160 @@ const float cPilotPlanetViewportWidth = 480.0f;
 const float cPilotPlanetViewportHeight = 480.0f;
 const float cPilotVehicleViewportWidth = 580.0f;
 const float cPilotVehicleViewportHeight = 330.0f;
+const float cBottomMenuCanvasWidth = 2048.0f;
+const float cBottomMenuCanvasHeight = 454.45f;
+// Bleed the existing artwork into the viewport edges.
+const float cBottomMenuSideBleed = 24.0f;
+const float cBottomMenuBottomBleed = cBottomMenuCanvasHeight * (371.0f - 336.0f) / 371.0f;
+const float cHudReferenceWidth = 4096.0f;
+const float cHudReferenceHeight = 2304.0f;
+const int cHudStatSegmentsPerBar = 10;
+const float cHudStatSegmentStride = 31.0f;
+const float cHudStatSegmentWidth = 32.0f;
+const float cHudStatSegmentHeight = 26.0f;
+const char* const cHudInferiorAssetRoot = "..\\..\\..\\assets\\ui\\hud-inferior\\";
+const char* const cHudAlignedAssetRoot = "..\\..\\..\\assets\\ui\\hud-inferior\\aligned\\";
+const char* const cHudTopFrameAssetRoot = "..\\..\\..\\assets\\ui\\hud\\top-frames\\";
+const char* const cHudPlayerFrameAlphaQa = "player-frame-alpha-qa.png";
+const char* const cHudTopBaseAtlasQa = "racehub-top-base-qa.png";
+const float cHudTopBaseAtlasWidth = 1672.0f;
+const float cHudTopBaseAtlasHeight = 552.0f;
+const char* const cHudCarStatFramePath = "..\\..\\..\\assets\\ui\\hud\\card_infos_car.png";
+const char* const cHudStatIds[] = {"dano", "armadura", "velocidade"};
+const char* const cHudStatIcons[] = {
+	"car-selection-damage.png", "car-selection-armor.png", "car-selection-speed.png"
+};
+const char* const cHudStatSegmentAssets[] = {"car-selection-damage_segment.png", "car-selection-armor_segment.png", "car-selection-speed_segment.png"};
+
+struct HudRect
+{
+	float x;
+	float y;
+	float width;
+	float height;
+};
+
+struct HudPoint
+{
+	float x;
+	float y;
+};
+
+const HudRect cHudButtonHitRects[] = {
+	{92.0f, 112.0f, 184.0f, 150.0f},
+	{299.0f, 112.0f, 184.0f, 150.0f},
+	{496.0f, 112.0f, 184.0f, 150.0f},
+	{690.0f, 112.0f, 184.0f, 150.0f},
+	{880.0f, 112.0f, 184.0f, 150.0f},
+	{1072.0f, 112.0f, 184.0f, 150.0f},
+	{1268.0f, 112.0f, 184.0f, 150.0f}
+};
+// Atlas stroke bounds; equally padded textures keep their centers and corners.
+const HudRect cHudButtonFramePixels[] = {
+	{67,93,166,115}, {246,93,148,115}, {407,93,146,115},
+	{564,93,144,115}, {720,93,148,115}, {881,93,150,115}, {1037,93,144,115}
+};
+const D3DXVECTOR2 cHudButtonIconSize(128.0f, 72.0f);
+const D3DXVECTOR2 cHudButtonLabelSize(180.0f, 32.0f);
+const float cHudButtonIconVisibleHeight = 56.0f;
+const HudPoint cHudFooterIconCenters[] = {{64.5f,35.5f},{64.5f,36.0f},{64.0f,35.5f},{66.5f,37.0f},{60.5f,36.0f},{62.0f,36.0f},{60.5f,37.0f}};
+const float cHudButtonLabelVisibleHeight = 22.0f;
+const HudPoint cHudFooterLabelCenters[] = {{90.0f,16.0f},{88.0f,13.5f},{90.0f,16.0f},{90.5f,15.5f},{87.0f,15.0f},{90.0f,16.0f},{90.0f,16.0f}};
+const float cHudButtonIconLabelGap = 12.0f;
+const HudPoint cHudButtonHitPolygonOffsets[] = {
+	{20,0},{164,0},{184,20},{184,130},{164,150},{20,150},{0,130},{0,20}
+};
+const HudRect cHudActionHitRect = {330, 275, 940, 120};
+const HudPoint cHudActionHitPolygon[] = {
+	{395,275},{1205,275},{1270,335},{1205,395},{395,395},{330,335}
+};
+const HudRect cHudActionStateRect = {330, 271, 940, 134};
+const HudRect cHudStatIconRects[] = {
+	{73.5f,107,61,57}, {73.5f,188,61,57}, {73.1f,270,61,57}
+};
+const HudRect cHudStatLabelRects[] = {
+	{145,104,272,28}, {145,185,272,28}, {145,267,272,28}
+};
+const HudRect cHudStatFillRects[] = {
+	{145,134,272,25}, {145,215,272,25}, {145,297,272,25}
+};
+const HudRect cHudStatValueRects[] = {
+	{419,122.5f,57,48}, {419,203.5f,57,48}, {419,285.5f,57,48}
+};
+void SetHudStatProgress(gui::ProgressBar** segments, float progress, bool showEmpty = false)
+{
+	const float segmentProgress = lsl::ClampValue(progress, 0.0f, 1.0f)
+		* static_cast<float>(cHudStatSegmentsPerBar);
+	for (int i = 0; i < cHudStatSegmentsPerBar; ++i)
+	{
+		const float fill = lsl::ClampValue(segmentProgress - i, 0.0f, 1.0f);
+		segments[i]->SetVisible(showEmpty || fill > 0.0f);
+		if (showEmpty) segments[i]->GetFront().SetAlpha(fill > 0.0f ? 1.0f : 0.0f);
+		segments[i]->SetProgress(fill);
+	}
+}
+bool HudPointInPolygon(float x, float y, const HudPoint* polygon, unsigned count)
+{
+	bool inside = false;
+	for (unsigned i = 0, j = count - 1; i < count; j = i++)
+	{
+		const HudPoint& a = polygon[i];
+		const HudPoint& b = polygon[j];
+		const bool crosses = (a.y > y) != (b.y > y);
+		if (crosses && x < (b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x)
+			inside = !inside;
+	}
+	return inside;
+}
+const char* const cBottomMenuIds[] = {
+	"corrida", "upgrades", "loja", "viajar", "conquistas", "opcoes", "sair"
+};
+const char* BottomMenuVisualState(bool enabled, bool pressed, bool selected, bool hovered)
+{
+	if (!enabled)
+		return "disabled";
+	if (pressed)
+		return "pressed";
+	if (selected && hovered)
+		return "selected_hover";
+	if (selected)
+		return "selected";
+	if (hovered)
+		return "hover";
+	return "idle";
+}
+bool IsHudStateMatrixTestEnabled()
+{
+	static const bool enabled = []()
+	{
+		char* hudTestMode = NULL;
+		char* stateTestMode = NULL;
+		size_t hudTestModeLength = 0;
+		size_t stateTestModeLength = 0;
+		_dupenv_s(&hudTestMode, &hudTestModeLength, "RRR3D_HUD_TEST");
+		_dupenv_s(&stateTestMode, &stateTestModeLength, "RRR3D_HUD_STATE_TEST");
+		const bool isEnabled = hudTestMode && hudTestMode[0] == '1'
+			&& stateTestMode && std::strcmp(stateTestMode, "matrix") == 0;
+		std::free(hudTestMode);
+		std::free(stateTestMode);
+		return isEnabled;
+	}();
+	return enabled;
+}
+bool IsPlayerCardAlphaQaEnabled()
+{
+	const char* const value = std::getenv("RRR3D_PLAYER_CARD_ALPHA_QA");
+	return value && std::strcmp(value, "1") == 0;
+}
+bool IsHudAtlasBaseQaEnabled()
+{
+	char* value = NULL;
+	size_t valueLength = 0;
+	_dupenv_s(&value, &valueLength, "RRR3D_HUD_ATLAS_BASE_QA");
+	const bool enabled = !value || std::strcmp(value, "0") != 0;
+	std::free(value);
+	return enabled;
+}
 const float cNeonKiraPlanetOpacity = 0.65f;
 // Per-artwork factors normalize the visible letter height to the DRAK MARÉ reference.
 const float cPilotNameplateVisibleHeightScale[9] = {
@@ -5368,7 +5525,13 @@ void AchievmentFrame::OnMouseLeave(gui::Widget* sender, bool wasReset)
 
 
 
-RaceMainFrame::RaceMainFrame(Menu* menu, RaceMenu* raceMenu, gui::Widget* parent): MenuFrame(menu, parent), _raceMenu(raceMenu)
+RaceMainFrame::RaceMainFrame(Menu* menu, RaceMenu* raceMenu,
+	gui::Widget* parent): MenuFrame(menu, parent), _raceMenu(raceMenu),
+	_topHudBaseQa(NULL),
+	_hudAtlasBaseQaEnabled(IsHudAtlasBaseQaEnabled()),
+	_playerPhotoFrameQa(NULL),
+	_playerCardAlphaQaEnabled(IsPlayerCardAlphaQaEnabled()),
+	_bottomMenuInteracted(false)
 {
 	const D3DXCOLOR color1 = D3DXCOLOR(214.0f, 214.0f, 214.0f, 255.0f)/255.0f;
 	const D3DXCOLOR color2 = D3DXCOLOR(214.0f, 184.0f, 164.0f, 255.0f)/255.0f;	
@@ -5383,33 +5546,130 @@ RaceMainFrame::RaceMainFrame(Menu* menu, RaceMenu* raceMenu, gui::Widget* parent
 	_topPanel = menu->CreatePlane(root(), this, "GUI\\topPanel.png", true);
 	_topPanel->SetAnchor(gui::Widget::waTop);
 	_topPanel->SetAlign(gui::Widget::waTop);
+	// Keep the native parent and its children for their real data and events,
+	// but retire the old panel texture.
+	_topPanel->GetMaterial().SetBlending(gui::Material::bmTransparency);
+	_topPanel->GetMaterial().SetAlpha(0.0f);
+	const char* topFrameAssets[4] = {
+		"player-frame.png", "championship-frame.png",
+		"boss-frame.png", "boss-car-frame.png"
+	};
+	for (int i = 0; i < 4; ++i)
+	{
+		_topCardFrames[i] = menu->CreatePlane(root(), this,
+			std::string(cHudTopFrameAssetRoot) + topFrameAssets[i], true,
+			IdentityVec2, gui::Material::bmTransparency);
+		_topCardFrames[i]->GetMaterial().GetSampler().SetFiltering(
+			graph::BaseSampler::sfLinear);
+		_topCardFrames[i]->SetVisible(!_hudAtlasBaseQaEnabled);
+	}
+	if (_hudAtlasBaseQaEnabled)
+	{
+		_topHudBaseQa = menu->CreatePlane(root(), NULL,
+			std::string(cHudTopFrameAssetRoot) + cHudTopBaseAtlasQa,
+			true, IdentityVec2, gui::Material::bmTransparency);
+		_topHudBaseQa->GetMaterial().GetSampler().SetFiltering(
+			graph::BaseSampler::sfLinear);
+		_topHudBaseQa->SetVisible(true);
+	}
 
 	_bottomPanel = menu->CreatePlane(root(), this, "GUI\\bottomPanel.png", true, IdentityVec2, gui::Material::bmTransparency);
 	_bottomPanel->SetAnchor(gui::Widget::waBottom);
 	_bottomPanel->SetAlign(gui::Widget::waBottom);
+	_bottomPanel->GetMaterial().SetAlpha(0.0f);
+	_bottomMenuBacking = menu->CreatePlane(_bottomPanel, NULL, "", false,
+		IdentityVec2, gui::Material::bmOpaque);
+	_bottomMenuBacking->GetMaterial().SetColor(D3DXCOLOR(0.0f, 0.0f, 0.0f, 1.0f));
+	_bottomMenuBacking->SetVisible(false);
+	_bottomMenuFrame = menu->CreatePlane(_bottomPanel, NULL,
+		std::string(cHudAlignedAssetRoot) + "racehub-reference-bottom.png", true,
+		IdentityVec2, gui::Material::bmTransparency);
+	_bottomMenuFrame->GetMaterial().GetSampler().SetFiltering(graph::BaseSampler::sfLinear);
+	_bottomMenuFrame->SetVisible(true);
 
 	_moneyBg = menu->CreatePlane(_bottomPanel, this, "GUI\\moneyBg.png", true, IdentityVec2, gui::Material::bmTransparency);
-	_moneyBg->SetAlign(gui::Widget::waRightBottom);	
+	_moneyBg->SetAlign(gui::Widget::waLeftBottom);
+	// The old money strip is part of the legacy bottom HUD. Keep the widget
+	// for its existing layout/chat measurements, but do not draw it behind
+	// the replacement bottom-menu artwork.
+	_moneyBg->SetVisible(false);
 
-	_stateBg = menu->CreatePlane(_bottomPanel, this, "GUI\\statFrame.png", true, IdentityVec2, gui::Material::bmTransparency);
-	_stateBg->SetAlign(gui::Widget::waLeftBottom);
+	_carStatCardFrame = menu->CreatePlane(_bottomPanel, NULL,
+		cHudCarStatFramePath, true, IdentityVec2, gui::Material::bmTransparency);
+	_carStatCardFrame->GetMaterial().GetSampler().SetFiltering(
+		graph::BaseSampler::sfLinear);
+	_carStatCardFrame->SetVisible(false); // The reference contains this panel.
+	_stateBg = menu->CreateDummy(_bottomPanel, this);
+	const std::string championIconPaths[3] = {
+		"GUI\\RiffshotShop\\Top\\real_currency.png", std::string(cHudTopFrameAssetRoot) + "championship-division.png", std::string(cHudTopFrameAssetRoot) + "championship-races.png"
+	};
+	for (int i = 0; i < 3; ++i)
+	{
+		_championIcons[i] = menu->CreatePlane(root(), NULL,
+			championIconPaths[i], true, IdentityVec2,
+			gui::Material::bmTransparency);
+		_championIcons[i]->GetMaterial().GetSampler().SetFiltering(
+			graph::BaseSampler::sfLinear);
+	}
+	const char* championLabels[6] = {
+		"DINHEIRO:", "DIVIS\xC3O:", "CORRIDAS:",
+		"PONTUA\xC7\xC3O:", "NECESS\xC1RIA:", "ATUAL:"
+	};
+	for (int i = 0; i < 6; ++i)
+	{
+		_championLabels[i] = menu->CreateLabel(championLabels[i], root(),
+			"Item", NullVec2, gui::Text::haLeft, gui::Text::vaCenter, color1);
+		_championValues[i] = menu->CreateLabel("", root(), "Item", NullVec2,
+			gui::Text::haRight, gui::Text::vaCenter,
+			D3DXCOLOR(1.0f, 0.88f, 0.05f, 1.0f));
+	}
+	for (int i = 0; i < 3; ++i)
+	{
+		_carStatIcons[i] = menu->CreatePlane(_stateBg, NULL,
+			std::string(cHudTopFrameAssetRoot) + cHudStatIcons[i],
+			true, IdentityVec2, gui::Material::bmTransparency);
+		_carStatIcons[i]->GetMaterial().GetSampler().SetFiltering(graph::BaseSampler::sfLinear);
+		_carStatNames[i] = menu->CreateLabel(
+			i == 0 ? "DANO" : i == 1 ? "ARMADURA" : "VELOCIDADE",
+			_stateBg, "VerySmall", NullVec2, gui::Text::haLeft,
+			gui::Text::vaCenter, clrWhite);
+		_carStatValues[i] = menu->CreateLabel("", _stateBg, "ShopPerformanceValue",
+			NullVec2, gui::Text::haCenter, gui::Text::vaCenter,
+			D3DXCOLOR(1.0f, 0.85f, 0.05f, 1.0f));
+		for (int segment = 0; segment < cHudStatSegmentsPerBar; ++segment)
+		{
+			_carStatTracks[i][segment] = menu->CreatePlane(_stateBg, NULL, "", false,
+				IdentityVec2, gui::Material::bmOpaque);
+			_carStatTracks[i][segment]->GetMaterial().SetColor(D3DXCOLOR(0xff16171a));
+			_carStatTracks[i][segment]->SetVisible(segment == 0);
+			_carStatBars[i][segment] = menu->CreateBar(_stateBg, NULL,
+				std::string(cHudTopFrameAssetRoot) + cHudStatSegmentAssets[i],
+				std::string(cHudTopFrameAssetRoot) + "car-selection-empty_segment.png");
+			_carStatBars[i][segment]->GetBack().SetBlending(gui::Material::bmTransparency);
+			_carStatBars[i][segment]->GetFront().SetAlpha(0.0f);
+			_carStatBars[i][segment]->SetVisible(true);
+			_carStatBars[i][segment]->SetProgress(0.0f);
+		}
 
-	_wheater = menu->CreatePlane(_topPanel, this, "", true, IdentityVec2, gui::Material::bmTransparency);
+		_bossStatIcons[i] = menu->CreatePlane(root(), NULL,
+			std::string(cHudTopFrameAssetRoot) + cHudStatIcons[i],
+			true, IdentityVec2, gui::Material::bmTransparency);
+		_bossStatIcons[i]->GetMaterial().GetSampler().SetFiltering(
+			graph::BaseSampler::sfLinear);
+		for (int segment = 0; segment < cHudStatSegmentsPerBar; ++segment)
+		{
+			_bossStatTracks[i][segment] = NULL;
+			_bossStatBars[i][segment] = menu->CreateBar(root(), NULL,
+				std::string(cHudTopFrameAssetRoot) + cHudStatSegmentAssets[i],
+				std::string(cHudTopFrameAssetRoot) + "car-selection-empty_segment.png");
+			_bossStatBars[i][segment]->GetBack().SetBlending(gui::Material::bmTransparency);
+			_bossStatBars[i][segment]->GetFront().SetAlpha(0.0f);
+			_bossStatBars[i][segment]->SetVisible(true);
+			_bossStatBars[i][segment]->SetProgress(0.0f);
+		}
+	}
 
-	_speedBar = menu->CreateBar(_stateBg, NULL, "GUI\\statBar.png", "");
-	_armorBar = menu->CreateBar(_stateBg, NULL, "GUI\\statBar.png", "");
-	_damageBar = menu->CreateBar(_stateBg, NULL, "GUI\\statBar.png", "");
-
-	_armorBarValue = menu->CreateLabel("", _armorBar, "Small", NullVec2, gui::Text::haRight, gui::Text::vaCenter, color1);
-	_armorBarValue->SetPos(D3DXVECTOR2(_armorBar->GetSize().x/2 - 15.0f, 0.0f));
-
-	_damageBarValue = menu->CreateLabel("", _damageBar, "Small", NullVec2, gui::Text::haRight, gui::Text::vaCenter, color1);
-	_damageBarValue->SetPos(D3DXVECTOR2(_damageBar->GetSize().x/2 - 15.0f, 0.0f));
-
-	_speedBarValue = menu->CreateLabel("", _speedBar, "Small", NullVec2, gui::Text::haRight, gui::Text::vaCenter, color1);
-	_speedBarValue->SetPos(D3DXVECTOR2(_speedBar->GetSize().x/2 - 15.0f, 0.0f));
-
-	_viewportCar = menu->CreateViewPort3d(_topPanel, NULL, "", gui::ViewPort3d::msAnim);	
+	_viewportCar = menu->CreateViewPort3d(root(), NULL, "", gui::ViewPort3d::msAnim);
 	D3DXQUATERNION quat;
 	D3DXQuaternionRotationAxis(&quat, &ZVector, D3DX_PI/2.0f);
 	_viewportCar->SetRot3dSpeed(quat);
@@ -5418,45 +5678,114 @@ RaceMainFrame::RaceMainFrame(Menu* menu, RaceMenu* raceMenu, gui::Widget* parent
 
 	for (int i = 0; i < 2; ++i)
 	{
-		_photoImages[i] = menu->CreatePlane(_topPanel, NULL, "", true, IdentityVec2, gui::Material::bmTransparency);
+		_photoImages[i] = menu->CreatePlane(root(), NULL, "", true, IdentityVec2, gui::Material::bmTransparency);
 		_photoImages[i]->GetMaterial().GetSampler().SetFiltering(graph::BaseSampler::sfLinear);
 	}
-
-	for (int i = 0; i < 3; ++i)
+	if (_playerCardAlphaQaEnabled)
 	{
-		_frameImages[i] = menu->CreatePlane(i == 2 ? (gui::Widget*)_viewportCar : (gui::Widget*)_photoImages[i], NULL, "GUI\\imageFrame1.png", true, IdentityVec2, gui::Material::bmTransparency);
-		_frameImages[i]->GetMaterial().GetSampler().SetFiltering(graph::BaseSampler::sfLinear);
+		_playerPhotoFrameQa = menu->CreatePlane(root(), NULL,
+			std::string(cHudTopFrameAssetRoot) + cHudPlayerFrameAlphaQa,
+			true, IdentityVec2, gui::Material::bmTransparency);
+		_playerPhotoFrameQa->GetMaterial().GetSampler().SetFiltering(
+			graph::BaseSampler::sfLinear);
+		_playerPhotoFrameQa->SetVisible(false);
 	}
-
-	for (int i = 0; i < 6; ++i)
-	{
-		_chargeBars[i] = menu->CreateBar(_topPanel, NULL, "GUI\\chargeBar1.png", "", gui::ProgressBar::psVertical);
-		_chargeBars[i]->SetAlign(gui::Widget::waBottom);
-	}
-
-	for (int i = 0; i < 6; ++i)
-	{
-		_slots[i] = menu->CreateMesh3dBox(_topPanel, NULL, NULL, NULL, gui::ViewPort3d::msAnim);
-		_slots[i]->SetSize(D3DXVECTOR2(50.0f, 50.0f));
-
-		D3DXQUATERNION quat;
-		D3DXQuaternionRotationAxis(&quat, &ZVector, D3DX_PI/2.0f);
-		_slots[i]->SetRot3dSpeed(quat);
-
-		D3DXQuaternionRotationAxis(&quat, &ZVector, 2.0f * D3DX_PI * i / 6.0f);
-		_slots[i]->GetBox()->SetRot(quat * _slots[i]->GetBox()->GetRot());
-	}
+	_bossPilotLabel = menu->CreateLabel("", root(), "Small", NullVec2,
+		gui::Text::haCenter, gui::Text::vaCenter, color1);
 
 	for (int i = 0; i < cMenuItemEnd; ++i)
+	{
 		_menuItems[i] = _raceMenu->CreateMenuButton(menuItemsIcon[i], _bottomPanel, this);
+		_menuItems[i]->GetFon()->SetBlending(gui::Material::bmTransparency);
+		_menuItems[i]->GetFon()->SetAlpha(0.0f);
+		if (_menuItems[i]->GetSel())
+		{
+			_menuItems[i]->GetSel()->SetBlending(gui::Material::bmTransparency);
+			_menuItems[i]->GetSel()->SetAlpha(0.0f);
+		}
+		if (_menuItems[i]->GetTextMaterial())
+			_menuItems[i]->GetTextMaterial()->SetAlpha(0.0f);
+		if (_menuItems[i]->GetTextSelMaterial())
+			_menuItems[i]->GetTextSelMaterial()->SetAlpha(0.0f);
+		for (gui::Widget::Children::const_iterator child = _menuItems[i]->GetChildren().begin();
+			child != _menuItems[i]->GetChildren().end(); ++child)
+		{
+			gui::PlaneFon* childPlane = static_cast<gui::PlaneFon*>(*child);
+			childPlane->GetMaterial().SetAlpha(0.0f);
+			childPlane->SetVisible(false);
+		}
+		_bottomMenuButtons[i] = menu->CreatePlane(_bottomPanel, NULL, "", true,
+			IdentityVec2, gui::Material::bmTransparency);
+		_bottomMenuButtons[i]->GetMaterial().GetSampler().SetFiltering(graph::BaseSampler::sfLinear);
+		_bottomMenuHoverGlow[i] = menu->CreatePlane(_bottomPanel, NULL,
+			std::string(cHudAlignedAssetRoot) + "states\\" + cBottomMenuIds[i] + "-hover.png",
+			true, IdentityVec2, gui::Material::bmTransparency);
+		_bottomMenuHoverGlow[i]->GetMaterial().GetSampler().SetFiltering(graph::BaseSampler::sfLinear);
+		_bottomMenuHoverGlow[i]->SetVisible(false);		_bottomMenuIcons[i] = menu->CreatePlane(_bottomPanel, NULL,
+			std::string(cHudAlignedAssetRoot) + "icons\\" + cBottomMenuIds[i] + ".png",
+			true, IdentityVec2, gui::Material::bmTransparency);
+		_bottomMenuIcons[i]->GetMaterial().GetSampler().SetFiltering(graph::BaseSampler::sfLinear);
+		_bottomMenuIcons[i]->SetVisible(true);
+		_bottomMenuLabels[i] = menu->CreatePlane(_bottomPanel, NULL,
+			std::string(cHudAlignedAssetRoot) + "labels\\" + cBottomMenuIds[i] + ".png",
+			true, IdentityVec2, gui::Material::bmTransparency);
+		_bottomMenuLabels[i]->GetMaterial().GetSampler().SetFiltering(graph::BaseSampler::sfLinear);
+		_bottomMenuLabels[i]->SetVisible(true);
+	}
 
-	gui::Widget* labelsParent[cLabelEnd] = {_topPanel, _topPanel, _topPanel, _topPanel, _topPanel, _moneyBg, _topPanel, _topPanel};
+	_startRaceAction = menu->CreateMenuButton(svNull, "", "", "", _bottomPanel,
+		this, IdentityVec2, gui::Button::bsSimple, clrWhite);
+	if (_startRaceAction->GetFon())
+	{
+		_startRaceAction->GetFon()->SetBlending(gui::Material::bmTransparency);
+		_startRaceAction->GetFon()->SetAlpha(0.0f);
+	}
+	if (_startRaceAction->GetSel())
+	{
+		_startRaceAction->GetSel()->SetBlending(gui::Material::bmTransparency);
+		_startRaceAction->GetSel()->SetAlpha(0.0f);
+	}
+	for (gui::Widget::Children::const_iterator child = _startRaceAction->GetChildren().begin();
+		child != _startRaceAction->GetChildren().end(); ++child)
+		static_cast<gui::PlaneFon*>(*child)->SetVisible(false);
+	for (int i = 0; i < 4; ++i)
+	{
+		if (i == 1) continue;
+		_bottomMenuActionStates[i] = menu->CreatePlane(_bottomPanel, NULL,
+			std::string(cHudAlignedAssetRoot) + "states\\iniciar-corrida-"
+				+ (i == 0 ? "idle" : i == 1 ? "hover" : i == 2 ? "pressed" : "disabled") + ".png",
+			true, IdentityVec2, gui::Material::bmTransparency);
+		_bottomMenuActionStates[i]->GetMaterial().GetSampler().SetFiltering(graph::BaseSampler::sfLinear);
+		_bottomMenuActionStates[i]->SetVisible(false);
+	}
+	_bottomMenuActionContent = menu->CreatePlane(_bottomPanel, NULL,
+		std::string(cHudAlignedAssetRoot) + "iniciar-corrida-content.png",
+		true, IdentityVec2, gui::Material::bmTransparency);
+	_bottomMenuActionContent->GetMaterial().GetSampler().SetFiltering(graph::BaseSampler::sfLinear);
+	_bottomMenuActionContent->SetVisible(true);
+	// Match the car arrows: same-size art pass, warmer highlight, no extra frame.
+	_bottomMenuActionStates[1] = menu->CreatePlane(_bottomPanel, NULL,
+		std::string(cHudAlignedAssetRoot) + "iniciar-corrida-content.png",
+		true, IdentityVec2, gui::Material::bmTransparency);
+	_bottomMenuActionStates[1]->GetMaterial().GetSampler().SetFiltering(graph::BaseSampler::sfLinear);
+	_bottomMenuActionStates[1]->GetMaterial().SetColor(D3DXCOLOR(0xffffe6a3));
+	_bottomMenuActionStates[1]->SetVisible(false);
+
+	gui::Widget* labelsParent[cLabelEnd] = {
+		root(), root(), root(), root(), root(),
+		root(), root(), root()
+	};
 	for (int i = 0; i < cLabelEnd; ++i)	
 		_labels[i] = menu->CreateLabel(strLabels[i], labelsParent[i], fontLabels[i], NullVec2, horLabels[i], vertLabels[i], colorLabels[i]);
+	_labels[mlPassing]->SetVisible(false);
+	_labels[mlMoney]->SetVisible(false);
+	_labels[mlPassInfo]->SetVisible(false);
+	_labels[mlTournamentInfo]->SetVisible(false);
 
-	_netInfo = menu->CreateLabel(svNull, _topPanel, "Small", NullVec2, gui::Text::haLeft, gui::Text::vaTop);
+	_netInfo = menu->CreateLabel(svNull, root(), "Small", NullVec2, gui::Text::haLeft, gui::Text::vaTop);
 	_netInfo->SetAlign(gui::Widget::waLeftTop);
 	_netInfo->SetText("");
+	UpdateBottomMenuVisuals();
 }
 
 RaceMainFrame::~RaceMainFrame()
@@ -5466,9 +5795,14 @@ RaceMainFrame::~RaceMainFrame()
 
 	menu()->UnregNavElements(_menuItems[miStartRace]);
 	menu()->ReleaseWidget(_playerGrid);
+	if (_topHudBaseQa)
+		menu()->ReleaseWidget(_topHudBaseQa);
+	if (_playerPhotoFrameQa)
+		menu()->ReleaseWidget(_playerPhotoFrameQa);
 
 	for (int i = 0; i < cLabelEnd; ++i)
 		menu()->ReleaseWidget(_labels[i]);
+	menu()->ReleaseWidget(_bossPilotLabel);
 
 	menu()->ReleaseWidget(_bottomPanel);
 	menu()->ReleaseWidget(_topPanel);
@@ -5602,60 +5936,514 @@ void RaceMainFrame::OnShow(bool value)
 	menu()->SetNavElements(_menuItems[miStartRace], value, elements, ARRAY_LENGTH(elements));
 }
 
+void RaceMainFrame::UpdateCarStats()
+{
+	Garage::Car* currentCar = player()->GetCar().record ? garage().FindCar(player()->GetCar().record) : NULL;
+	if (!currentCar)
+	{
+		for (int i = 0; i < 3; ++i)
+		{
+			SetHudStatProgress(_carStatBars[i], 0.0f, true);
+			_carStatValues[i]->SetText("-");
+		}
+		return;
+	}
+
+	float damage = 0.0f;
+	float maxDamage = 0.0f;
+	const float damageFraction = garage().GetDamageSkill(
+		currentCar, player(), damage, maxDamage);
+	float armor = 0.0f;
+	float maxArmor = 0.0f;
+	const float armorFraction = garage().GetArmorSkill(
+		currentCar, player(), armor, maxArmor);
+
+	float currentSpeed = 0.0f;
+	float maxSpeed = 0.0f;
+	for (Garage::Cars::const_iterator iter = garage().GetCars().begin();
+		iter != garage().GetCars().end(); ++iter)
+	{
+		const float candidate =
+			garage().GetMobilitySkill(*iter, NULL, Player::stMotor, Garage::cUpgMaxLevel)
+			+ garage().GetMobilitySkill(*iter, NULL, Player::stTruba, Garage::cUpgMaxLevel)
+			+ garage().GetMobilitySkill(*iter, NULL, Player::stWheel, Garage::cUpgMaxLevel);
+		maxSpeed = std::max(maxSpeed, candidate);
+	}
+	currentSpeed =
+		garage().GetMobilitySkill(currentCar, player(), Player::stMotor, -1)
+		+ garage().GetMobilitySkill(currentCar, player(), Player::stTruba, -1)
+		+ garage().GetMobilitySkill(currentCar, player(), Player::stWheel, -1);
+	const float speedFraction = maxSpeed > 0.0f
+		? lsl::ClampValue(currentSpeed / maxSpeed, 0.0f, 1.0f) : 0.0f;
+	float statFractions[3] = {
+		maxDamage > 0.0f ? damageFraction : 0.0f,
+		maxArmor > 0.0f ? armorFraction : 0.0f,
+		speedFraction
+	};
+	const float statValues[3] = {
+		damage, armor, speedFraction * 300.0f
+	};
+	const float statMaximums[3] = {
+		maxDamage, maxArmor, maxSpeed > 0.0f ? 300.0f : 0.0f
+	};
+	for (int i = 0; i < 3; ++i)
+	{
+		SetHudStatProgress(_carStatBars[i], statFractions[i], true);
+		_carStatValues[i]->SetText(statMaximums[i] > 0.0f
+			? lsl::StrFmt("%0.0f", statValues[i])
+			: "-");
+	}
+}
+
+void RaceMainFrame::UpdateBossStats()
+{
+	Garage::Car* bossCar = NULL;
+	Planet& bossPlanet = tournament().GetCurPlanet();
+	if (!bossPlanet.GetBoss().cars.empty())
+		bossCar = garage().FindCar(bossPlanet.GetBoss().cars.front().record);
+
+	float damage = 0.0f;
+	float maxDamage = 0.0f;
+	float armor = 0.0f;
+	float maxArmor = 0.0f;
+	float speedFraction = 0.0f;
+	float fractions[3] = {0.0f, 0.0f, 0.0f};
+	if (bossCar)
+	{
+		fractions[0] = garage().GetDamageSkill(
+			bossCar, NULL, damage, maxDamage);
+		fractions[1] = garage().GetArmorSkill(
+			bossCar, NULL, armor, maxArmor);
+		speedFraction = garage().GetSpeedSkill(bossCar, NULL);
+		fractions[2] = speedFraction;
+		if (maxDamage <= 0.0f)
+			fractions[0] = 0.0f;
+		if (maxArmor <= 0.0f)
+			fractions[1] = 0.0f;
+	}
+	for (int i = 0; i < 3; ++i)
+	{
+		SetHudStatProgress(_bossStatBars[i], fractions[i], true);
+	}
+}
+
+void RaceMainFrame::UpdateBottomMenuVisuals()
+{
+	const bool stateMatrixTest = IsHudStateMatrixTestEnabled();
+	const double now = std::chrono::duration<double>(
+		std::chrono::steady_clock::now().time_since_epoch()).count();
+	const float elapsed = lsl::ClampValue(float(now - _bottomMenuHoverTime), 0.0f, 0.05f);
+	_bottomMenuHoverTime = now;
+	for (int i = 0; i < cMenuItemEnd; ++i)
+	{
+		bool enabled = _menuItems[i]->GetEnabled();
+		bool pressed = _menuItems[i]->IsMouseDown();
+		bool selected = _menuItems[i]->IsSelected();
+		bool mouseOver = _menuItems[i]->IsMouseOver();
+		bool focused = _menuItems[i]->IsFocused();
+
+		// This visual-only matrix runs solely in the temporary HUD test match.
+		// It never changes the native button state or gameplay/input rules.
+		if (stateMatrixTest)
+		{
+			switch (i)
+			{
+			case 0: // selected + keyboard focus
+				selected = true;
+				focused = true;
+				mouseOver = false;
+				break;
+			case 1: // focus alone must not become a persistent selection
+				selected = false;
+				focused = true;
+				mouseOver = false;
+				break;
+			case 2: // pressed takes precedence over selection and hover
+				selected = true;
+				pressed = true;
+				focused = true;
+				break;
+			case 3: // disabled takes precedence over every other state
+				selected = true;
+				enabled = false;
+				pressed = true;
+				focused = true;
+				break;
+			case 4: // selected without hover
+				selected = true;
+				break;
+			case 5: // hover without selection
+				selected = false;
+				mouseOver = true;
+				break;
+			default:
+				break;
+			}
+		}
+
+		const bool hovered = mouseOver || focused;
+		const char* state = BottomMenuVisualState(
+			enabled, pressed, selected, false);
+		float& hover = _bottomMenuHover[i];
+		if (!enabled || pressed) hover = 0.0f;
+		else if (stateMatrixTest) hover = hovered ? 1.0f : 0.0f;
+		else hover = lsl::ClampValue(hover + elapsed * (hovered ? 7.0f : -5.0f), 0.0f, 1.0f);
+		const float glow = hover * hover * (3.0f - 2.0f * hover);
+		_bottomMenuHoverGlow[i]->SetVisible(glow > 0.0f);
+		_bottomMenuHoverGlow[i]->GetMaterial().SetAlpha(glow);
+
+		const std::string textureName = std::string(cHudAlignedAssetRoot)
+			+ "states\\" + cBottomMenuIds[i] + "-" + state + ".png";
+		gui::Material& stateMaterial = _bottomMenuButtons[i]->GetMaterial();
+		stateMaterial.GetSampler().SetTex(menu()->GetTexture(textureName));
+		stateMaterial.GetSampler().SetScale(D3DXVECTOR3(1.0f, 1.0f, 1.0f));
+		stateMaterial.GetSampler().SetOffset(D3DXVECTOR3(0.0f, 0.0f, 0.0f));
+		stateMaterial.SetBlending(gui::Material::bmTransparency);
+		stateMaterial.SetColor(D3DXCOLOR(1.0f, 1.0f, 1.0f, 1.0f));
+
+		// The native button remains enabled for its original input handler, but
+		// its legacy background/selection/text must never tint the package art.
+		if (_menuItems[i]->GetFon())
+			_menuItems[i]->GetFon()->SetAlpha(0.0f);
+		if (_menuItems[i]->GetSel())
+			_menuItems[i]->GetSel()->SetAlpha(0.0f);
+		if (_menuItems[i]->GetTextMaterial())
+			_menuItems[i]->GetTextMaterial()->SetAlpha(0.0f);
+		if (_menuItems[i]->GetTextSelMaterial())
+			_menuItems[i]->GetTextSelMaterial()->SetAlpha(0.0f);
+		const float contentAlpha = enabled ? 1.0f : 0.38f;
+		_bottomMenuIcons[i]->GetMaterial().SetAlpha(contentAlpha);
+		_bottomMenuLabels[i]->GetMaterial().SetAlpha(contentAlpha);
+	}
+	_startRaceAction->SetEnabled(_menuItems[miStartRace]->GetEnabled());
+	if (_startRaceAction->GetFon())
+		_startRaceAction->GetFon()->SetAlpha(0.0f);
+	if (_startRaceAction->GetSel())
+		_startRaceAction->GetSel()->SetAlpha(0.0f);
+	const float actionAlpha = _startRaceAction->GetEnabled() ? 1.0f : 0.38f;
+	_bottomMenuActionContent->GetMaterial().SetAlpha(actionAlpha);
+
+	int actionState = 0;
+	if (!_startRaceAction->GetEnabled())
+		actionState = 3;
+	else if (_startRaceAction->IsMouseDown())
+		actionState = 2;
+	else if (_startRaceAction->IsMouseOver() || _startRaceAction->IsFocused())
+		actionState = 1;
+
+	for (int i = 0; i < 4; ++i)
+		_bottomMenuActionStates[i]->SetVisible(i == actionState || (i == 0 && actionState == 1));
+}
+
 void RaceMainFrame::OnAdjustLayout(const D3DXVECTOR2& vpSize)
 {
-	const float menuItemSpaceX = 50.0f;
+	// The reference atlas has transparent edge padding. Inset the canvas
+	// limits, not the artwork, and move all data with their frames.
+	const float sideBleed = _topHudBaseQa ? 33.0f : 0.0f;
+	// Compact each group without moving its labels or hit areas out of the frame.
+	const float topFit = std::min(
+		vpSize.x / (cHudReferenceWidth - 2.0f * sideBleed),
+		vpSize.y / (cHudReferenceHeight - 2.0f * sideBleed));
+	const float fullHudScale = topFit * ((220.0f * 0.79452f / 941.0f) * cHudReferenceHeight / 516.0f);
+	const float shopFit = std::min(vpSize.x / 1670.0f, vpSize.y / 941.0f);
+	const float contentWidth = 1670.0f * shopFit;
+	const bool wholeAtlas = _hudAtlasBaseQaEnabled;
+	// Align the default atlas by its visible border, not by its transparent padding.
+	const float atlasUnitsPerPixel = cHudReferenceWidth / cHudTopBaseAtlasWidth;
+	const float atlasSidePadding = 8.0f * atlasUnitsPerPixel;
+	const float topScaleX = wholeAtlas
+		? vpSize.x / (cHudReferenceWidth - 2.0f * atlasSidePadding)
+		: vpSize.x / (3986.0f - 28.0f);
+	const float topHudLeft = -28.0f * topScaleX;
+	const float middleHudLeft = wholeAtlas ? -atlasSidePadding * topScaleX
+		: (vpSize.x - cHudReferenceWidth * topScaleX) / 2.0f;
+	const float rightHudLeft = vpSize.x - 3986.0f * topScaleX;
+	const float topOriginY = wholeAtlas ? -7.0f * atlasUnitsPerPixel * fullHudScale : -38.0f * fullHudScale;
+	const auto topHudPoint = [fullHudScale, topScaleX, topHudLeft, middleHudLeft, rightHudLeft,
+		topOriginY, wholeAtlas](float x, float y) {
+		const float origin = wholeAtlas ? middleHudLeft
+			: (x < 1220.0f ? topHudLeft : (x < 2820.0f ? middleHudLeft : rightHudLeft));
+		return D3DXVECTOR2(origin + x * topScaleX, topOriginY + y * fullHudScale);
+	};
+	const auto topHudSize = [fullHudScale, topScaleX](float width, float height) {
+		return D3DXVECTOR2(width * topScaleX, height * fullHudScale);
+	};
+	const auto pixelAligned = [](const D3DXVECTOR2& p, const D3DXVECTOR2& size) {
+		const float x = size.x * 0.5f, y = size.y * 0.5f;
+		return D3DXVECTOR2(std::floor(p.x - x + 0.5f) + x, std::floor(p.y - y + 0.5f) + y);
+	};
+	// Width follows the full-width Race Hub reference; height follows Car Selection.
+	const float shopFooterHeight = (941.0f - 689.0f) * shopFit;
+	const float footerVisibleHeight = cBottomMenuCanvasHeight - cBottomMenuBottomBleed;
+	const float menuScaleX = contentWidth / (cBottomMenuCanvasWidth - 2.0f * cBottomMenuSideBleed);
+	const float menuScaleY = shopFooterHeight / footerVisibleHeight;
+	const auto menuSize = [menuScaleX,menuScaleY](const D3DXVECTOR2& size) {
+		return D3DXVECTOR2(size.x * menuScaleX, size.y * menuScaleY);
+	};
+	float bottomSafeInset = 0.0f;
+#ifdef _WIN32
+	World* world = menu()->GetGame()->GetWorld();
+	if (world && world->GetGraph())
+	{
+		const auto& params = world->GetGraph()->GetEngine().GetParams();
+		const HWND window = params.hDeviceWindow;
+		if (params.Windowed && window)
+		{
+			RECT client = {};
+			POINT origin = {};
+			MONITORINFO monitor = {};
+			monitor.cbSize = sizeof(monitor);
+			if (::GetClientRect(window, &client) && client.bottom > 0
+				&& ::ClientToScreen(window, &origin)
+				&& ::GetMonitorInfo(::MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST), &monitor))
+			{
+				const LONG visible = std::max(0L, std::min(client.bottom, monitor.rcWork.bottom - origin.y));
+				bottomSafeInset = vpSize.y * static_cast<float>(client.bottom - visible) / client.bottom;
+			}
+		}
+	}
+#endif
+	// The bleed remains part of the sprite; its visible edge stops above the taskbar.
+	const float bottomBleed = cBottomMenuBottomBleed * menuScaleY - bottomSafeInset;
+	const D3DXVECTOR2 hudSize(
+		cBottomMenuCanvasWidth * menuScaleX,
+		cBottomMenuCanvasHeight * menuScaleY);
+	const auto canvasPoint = [menuScaleX, menuScaleY, hudSize, bottomBleed](float x, float y) {
+		return D3DXVECTOR2(
+			(x - cBottomMenuCanvasWidth / 2.0f) * menuScaleX,
+			y * menuScaleY - hudSize.y + bottomBleed);
+	};
+	const HudRect statsPanelRect = {0.0f, 0.0f, 585.0f, cBottomMenuCanvasHeight};
+	const float statsCanvasLeft = 1463.0f;
+	const auto statsPoint = [menuScaleX, menuScaleY, statsPanelRect, hudSize](const HudRect& rect) {
+		return D3DXVECTOR2(
+			(rect.x + rect.width / 2.0f - statsPanelRect.width / 2.0f) * menuScaleX,
+			(rect.y + rect.height / 2.0f) * menuScaleY - hudSize.y / 2.0f);
+	};
 
-	_moneyBg->SetPos(D3DXVECTOR2(vpSize.x/2 + 1, -_bottomPanel->GetSize().y + 5));
-	_stateBg->SetPos(D3DXVECTOR2(-vpSize.x/2 - 1, -_bottomPanel->GetSize().y + 5));
+	_moneyBg->SetPos(D3DXVECTOR2(-vpSize.x/2 - 1, -_bottomPanel->GetSize().y + 5));
+	_bottomMenuFrame->SetSize(hudSize);
+	_bottomMenuFrame->SetPos(D3DXVECTOR2(0.0f, bottomBleed - hudSize.y / 2.0f));
+	_bottomPanel->SetSize(vpSize.x, cBottomMenuCanvasHeight);
+	_carStatCardFrame->SetSize(D3DXVECTOR2(
+		statsPanelRect.width * menuScaleX, 334.0f * menuScaleY));
+	_carStatCardFrame->SetPos(canvasPoint(
+		statsCanvasLeft + statsPanelRect.width / 2.0f,
+		36.0f + 334.0f / 2.0f));
+	_stateBg->SetSize(D3DXVECTOR2(statsPanelRect.width * menuScaleX,
+		statsPanelRect.height * menuScaleY));
+	_stateBg->SetPos(canvasPoint(statsCanvasLeft + statsPanelRect.width / 2.0f,
+		cBottomMenuCanvasHeight / 2.0f));
+	for (int i = 0; i < 3; ++i)
+	{
+		const HudRect iconRect = cHudStatIconRects[i];
+		const HudRect labelRect = cHudStatLabelRects[i];
+		const HudRect fillRect = cHudStatFillRects[i];
+		const HudRect valueRect = cHudStatValueRects[i];
+		_carStatIcons[i]->SetSize(D3DXVECTOR2(iconRect.width * menuScaleX,
+			iconRect.height * menuScaleY));
+		_carStatIcons[i]->SetPos(statsPoint(iconRect));
+		_carStatNames[i]->SetSize(D3DXVECTOR2(labelRect.width * menuScaleX,
+			labelRect.height * menuScaleY));
+		_carStatNames[i]->SetPos(statsPoint(labelRect));
+		const HudRect cleanTrack = {fillRect.x - 6.0f, fillRect.y - 3.0f, fillRect.width + 14.0f, fillRect.height + 7.0f};
+		_carStatTracks[i][0]->SetSize(menuSize(D3DXVECTOR2(cleanTrack.width, cleanTrack.height)));
+		_carStatTracks[i][0]->SetPos(statsPoint(cleanTrack));
+		const float pitch = fillRect.width / cHudStatSegmentsPerBar;
+		const float side = std::min(pitch - 3.0f, fillRect.height);
+		for (int segment = 0; segment < cHudStatSegmentsPerBar; ++segment)
+		{
+			const HudRect cell = {fillRect.x + (segment + 0.5f) * pitch - side / 2.0f,
+				fillRect.y + (fillRect.height - side) * 0.5f, side, side};
+			_carStatBars[i][segment]->SetSize(menuSize(D3DXVECTOR2(side, side)));
+			_carStatBars[i][segment]->SetPos(statsPoint(cell));
+		}
+		_carStatValues[i]->SetFont(menu()->GetFont(vpSize.x < 1500.0f ? "RaceHubStatValueCompact" : "RaceHubStatValue"));
+		_carStatValues[i]->SetSize(D3DXVECTOR2(valueRect.width * menuScaleX,
+			valueRect.height * menuScaleY));
+		_carStatValues[i]->SetPos(statsPoint(valueRect));
+	}
 
-	_damageBar->SetPos(D3DXVECTOR2(128.0f, -98.0f));
-	_armorBar->SetPos(D3DXVECTOR2(150.0f, -61.0f));
-	_speedBar->SetPos(D3DXVECTOR2(173.0f, -23.0f));
-
-	_labels[mlMoney]->SetPos(D3DXVECTOR2(-53.0f, -29.0f));
-	_labels[mlPassInfo]->SetPos(D3DXVECTOR2(-377.0f, 86.0f));
-	_labels[mlTournamentInfo]->SetPos(D3DXVECTOR2(-102, 86.0f));	
+	_labels[mlPlayer]->SetText("JOGADOR");
+	const std::string playerName = player()->GetName();
+	const bool hasPlayerName = !playerName.empty() && playerName != "svNull";
+	_labels[mlWeapons]->SetVisible(hasPlayerName);
+	_labels[mlWeapons]->SetText(hasPlayerName
+		? std::string("PILOTO: ") + playerName : "");
+	const HudRect topLabelRects[cLabelEnd] = {
+		{482,195,590,120}, {0,0,0,0}, {1518,118,1035,105},
+		{482,327,590,82}, {3033,195,620,120}, {0,0,0,0},
+		{0,0,0,0}, {0,0,0,0}
+	};
+	const char* titleFont = fullHudScale < 0.5f ? "Item" : "Header";
+	const char* detailFont = fullHudScale < 0.5f ? "Small" : "Item";
+	for (int i = 0; i < cLabelEnd; ++i)
+	{
+		_labels[i]->SetSize(topHudSize(
+			topLabelRects[i].width, topLabelRects[i].height));
+		_labels[i]->SetPos(topHudPoint(
+			topLabelRects[i].x + topLabelRects[i].width / 2.0f,
+			topLabelRects[i].y + topLabelRects[i].height / 2.0f));
+	}
+	_labels[mlPlayer]->SetFont(menu()->GetFont(titleFont));
+	_labels[mlTournamet]->SetFont(menu()->GetFont(titleFont));
+	_labels[mlBoss]->SetFont(menu()->GetFont(titleFont));
+	_labels[mlWeapons]->SetFont(menu()->GetFont(detailFont));
+	_bossPilotLabel->SetFont(menu()->GetFont(detailFont));
+	const HudRect championLabelRects[6] = {
+		{1500,245,340,68}, {1500,320,340,68}, {1500,395,340,68},
+		{2155,245,415,68}, {2155,320,375,68}, {2155,395,375,68}
+	};
+	const HudRect championValueRects[6] = {
+		{1770,245,225,68}, {1770,320,225,68}, {1770,395,225,68},
+		{2460,245,220,68}, {2460,320,220,68}, {2460,395,220,68}
+	};
+	const HudPoint championIconPoints[3] = {
+		{1438,279}, {1438,354}, {1438,429}
+	};
+	for (int i = 0; i < 6; ++i)
+	{
+		_championLabels[i]->SetFont(menu()->GetFont(detailFont));
+		_championValues[i]->SetFont(menu()->GetFont(detailFont));
+		_championLabels[i]->SetSize(topHudSize(championLabelRects[i].width,
+			championLabelRects[i].height));
+		_championLabels[i]->SetPos(topHudPoint(
+			championLabelRects[i].x + championLabelRects[i].width / 2.0f,
+			championLabelRects[i].y + championLabelRects[i].height / 2.0f));
+		_championValues[i]->SetSize(topHudSize(championValueRects[i].width,
+			championValueRects[i].height));
+		_championValues[i]->SetPos(topHudPoint(
+			championValueRects[i].x + championValueRects[i].width / 2.0f,
+			championValueRects[i].y + championValueRects[i].height / 2.0f));
+	}
+	for (int i = 0; i < 3; ++i)
+	{
+		const D3DXVECTOR2 target = topHudSize(82.0f, 82.0f);
+		const float iconSide = std::floor(std::min(target.x, target.y) + 0.5f);
+		const D3DXVECTOR2 iconSize(iconSide, iconSide);
+		const HudPoint offsets[3] = {{0.0f,0.0f},{-0.5f,-2.0f},{-0.5f,-1.0f}};
+		D3DXVECTOR2 center = topHudPoint(championIconPoints[i].x, championIconPoints[i].y);
+		center.x += offsets[i].x * iconSide / 96.0f;
+		center.y += offsets[i].y * iconSide / 96.0f;
+		_championIcons[i]->SetSize(iconSize);
+		_championIcons[i]->SetPos(pixelAligned(center, iconSize));
+	}
+	_labels[mlBoss]->SetText("CHEFE");
+	const HudRect topFrameRects[4] = {
+		{28.0f, 38.0f, 1180.0f, 486.0f},
+		{1238.0f, 38.0f, 1574.0f, 516.0f},
+		{2830.0f, 38.0f, 1156.0f, 486.0f},
+		{2830.0f, 548.0f, 1156.0f, 550.0f}
+	};
+	for (int i = 0; i < 4; ++i)
+	{
+		_topCardFrames[i]->SetSize(topHudSize(
+			topFrameRects[i].width, topFrameRects[i].height));
+		_topCardFrames[i]->SetPos(topHudPoint(
+			topFrameRects[i].x + topFrameRects[i].width / 2.0f,
+			topFrameRects[i].y + topFrameRects[i].height / 2.0f));
+	}
+	if (_playerPhotoFrameQa)
+	{
+		_playerPhotoFrameQa->SetSize(topHudSize(
+			topFrameRects[0].width, topFrameRects[0].height));
+		_playerPhotoFrameQa->SetPos(topHudPoint(
+			topFrameRects[0].x + topFrameRects[0].width / 2.0f,
+			topFrameRects[0].y + topFrameRects[0].height / 2.0f));
+	}
+	if (_topHudBaseQa)
+	{
+		const float atlasHeight = cHudReferenceWidth
+			* cHudTopBaseAtlasHeight / cHudTopBaseAtlasWidth;
+		_topHudBaseQa->SetSize(topHudSize(cHudReferenceWidth, atlasHeight));
+		_topHudBaseQa->SetPos(topHudPoint(
+			cHudReferenceWidth / 2.0f, atlasHeight / 2.0f));
+	}
 
 	for (int i = 0; i < cMenuItemEnd; ++i)
 	{
-		float offsX = -(cMenuItemEnd * _menuItems[i]->GetSize().x + (cMenuItemEnd - 1) * menuItemSpaceX)/2 + _menuItems[i]->GetSize().x/2;
-		_menuItems[i]->SetPos(offsX + i * (_menuItems[i]->GetSize().x + menuItemSpaceX), -_menuItems[i]->GetSize().y/2 - 25);
+		const HudRect hitRect = cHudButtonHitRects[i];
+		const float cellCenterX = hitRect.x + hitRect.width / 2.0f;
+		const float visibleContentHeight = cHudButtonIconVisibleHeight
+			+ cHudButtonIconLabelGap + cHudButtonLabelVisibleHeight;
+		const float visibleContentTop = hitRect.y
+			+ (hitRect.height - visibleContentHeight) / 2.0f;
+		_menuItems[i]->SetSize(D3DXVECTOR2(hitRect.width * menuScaleX,
+			hitRect.height * menuScaleY));
+		_menuItems[i]->SetPos(canvasPoint(hitRect.x + hitRect.width / 2.0f,
+			hitRect.y + hitRect.height / 2.0f));
+		const HudRect border = cHudButtonFramePixels[i];
+		const float atlasX = cBottomMenuCanvasWidth / 1672.0f;
+		const float atlasY = cBottomMenuCanvasHeight / 371.0f;
+		const D3DXVECTOR2 center = canvasPoint(
+			(border.x + border.width * 0.5f) * atlasX,
+			(border.y + border.height * 0.5f) * atlasY);
+		_bottomMenuButtons[i]->SetSize(menuSize(D3DXVECTOR2(
+			(border.width + 10.0f) * atlasX, (border.height + 10.0f) * atlasY)));
+		_bottomMenuButtons[i]->SetPos(center);
+		_bottomMenuHoverGlow[i]->SetSize(_bottomMenuButtons[i]->GetSize());
+		_bottomMenuHoverGlow[i]->SetPos(center);
+		_bottomMenuIcons[i]->SetSize(menuSize(cHudButtonIconSize));
+		_bottomMenuIcons[i]->SetPos(pixelAligned(canvasPoint(cellCenterX + cHudButtonIconSize.x / 2.0f - cHudFooterIconCenters[i].x,
+			visibleContentTop + cHudButtonIconVisibleHeight / 2.0f - cHudFooterIconCenters[i].y
+				+ cHudButtonIconSize.y / 2.0f), menuSize(cHudButtonIconSize)));
+		_bottomMenuLabels[i]->SetSize(menuSize(cHudButtonLabelSize));
+		_bottomMenuLabels[i]->SetPos(pixelAligned(canvasPoint(cellCenterX + cHudButtonLabelSize.x / 2.0f - cHudFooterLabelCenters[i].x,
+			visibleContentTop + cHudButtonIconVisibleHeight
+				+ cHudButtonIconLabelGap + cHudButtonLabelVisibleHeight / 2.0f - cHudFooterLabelCenters[i].y
+				+ cHudButtonLabelSize.y / 2.0f), menuSize(cHudButtonLabelSize)));
 	}
-
-	for (int i = mlPlayer; i <= mlBoss; ++i)
+	_startRaceAction->SetSize(D3DXVECTOR2(
+		cHudActionHitRect.width * menuScaleX, cHudActionHitRect.height * menuScaleY));
+	_startRaceAction->SetPos(canvasPoint(
+		cHudActionHitRect.x + cHudActionHitRect.width / 2.0f,
+		cHudActionHitRect.y + cHudActionHitRect.height / 2.0f));
+	_bottomMenuActionContent->SetSize(D3DXVECTOR2(
+		cHudActionStateRect.width * menuScaleX,
+		cHudActionStateRect.height * menuScaleY));
+	_bottomMenuActionContent->SetPos(canvasPoint(
+		cHudActionStateRect.x + cHudActionStateRect.width / 2.0f,
+		cHudActionStateRect.y + cHudActionStateRect.height / 2.0f));
+	for (int i = 0; i < 4; ++i)
 	{
-		_labels[i]->SetPos(-548.0f + i * 275, 18);
+		_bottomMenuActionStates[i]->SetSize(D3DXVECTOR2(
+			cHudActionStateRect.width * menuScaleX,
+			cHudActionStateRect.height * menuScaleY));
+		_bottomMenuActionStates[i]->SetPos(canvasPoint(
+			cHudActionStateRect.x + cHudActionStateRect.width / 2.0f,
+			cHudActionStateRect.y + cHudActionStateRect.height / 2.0f));
+	}
+	UpdateBottomMenuVisuals();
+
+	_photoImages[0]->SetSize(topHudSize(360.0f, 340.0f));
+	_photoImages[0]->SetPos(topHudPoint(290.0f, 315.0f));
+	_photoImages[1]->SetSize(topHudSize(360.0f, 340.0f));
+	_photoImages[1]->SetPos(topHudPoint(3825.0f, 315.0f));
+	_bossPilotLabel->SetSize(topHudSize(620.0f, 82.0f));
+	_bossPilotLabel->SetPos(topHudPoint(3343.0f, 368.0f));
+	_viewportCar->SetSize(topHudSize(860.0f, 380.0f));
+	_viewportCar->SetPos(topHudPoint(3475.0f, 850.0f));
+	for (int i = 0; i < 3; ++i)
+	{
+		const float cardCenterX[] = {3069.0f, 3470.0f, 3868.0f};
+		const float cardCenterY = 1234.0f;
+		const float iconBox = 57.0f * std::min(topScaleX, fullHudScale);
+		_bossStatIcons[i]->SetSize(D3DXVECTOR2(iconBox, iconBox));
+		_bossStatIcons[i]->SetPos(topHudPoint(cardCenterX[i] - 105.0f, cardCenterY));
+		const float pitch = 21.0f;
+		const float side = 18.0f * std::min(topScaleX, fullHudScale);
+		const D3DXVECTOR2 segmentSize(side, side);
+		for (int segment = 0; segment < cHudStatSegmentsPerBar; ++segment)
+		{
+			const D3DXVECTOR2 segmentPos = topHudPoint(
+				cardCenterX[i] - 62.0f + pitch * segment,
+				cardCenterY);
+			_bossStatBars[i][segment]->SetSize(segmentSize);
+			_bossStatBars[i][segment]->SetPos(segmentPos);
+		}
 	}
 
-	const float frameImagesPos[3] = {-550.0f, 475.0f, 590.0f};
-	for (int i = 0; i < 3; ++i)
-		_photoImages[i]->SetPos(D3DXVECTOR2(frameImagesPos[i], 87));
-
-	_wheater->SetPos(D3DXVECTOR2(-282.0f, 112.0f));
-
-	int chargeIndex = 0;
-	float width = 0;	
-	for (int i = 0; i < 6; ++i)
-		if (_chargeBars[i]->GetVisible())
-		{
-			width = chargeIndex * (_chargeBars[i]->GetSize().x + 40.0f);
-			_chargeBars[i]->SetPos(D3DXVECTOR2(257.0f + width, 120));
-			++chargeIndex;
-		}
-	for (int i = 0; i < 6; ++i)
-		if (_chargeBars[i]->GetVisible())
-		{
-			D3DXVECTOR2 pos = _chargeBars[i]->GetPos();
-			pos.x = pos.x + _chargeBars[i]->GetSize().x/2 + (vpSize.x - width)/2 - vpSize.x/2;
-			_chargeBars[i]->SetPos(pos);
-			_slots[i]->SetPos(pos.x, 65.0f);
-		}
-
-	_netInfo->SetPos(-vpSize.x/2 + 20.0f, _topPanel->GetSize().y + 20.0f);
-
-	_viewportCar->SetPos(D3DXVECTOR2(605.0f, 87.0f));	
-	_viewportCar->SetSize(menu()->StretchImage(IdentityVec2, _frameImages[2]->GetSize(), true, true));
+	_netInfo->SetPos(20.0f, 20.0f);
 
 	float leftSpace = vpSize.y - _topPanel->GetSize().y - _bottomPanel->GetSize().y - _stateBg->GetSize().y;	
 	for (int i = 0; i < (int)_players.size(); ++i)
@@ -5672,7 +6460,7 @@ void RaceMainFrame::OnAdjustLayout(const D3DXVECTOR2& vpSize)
 	}
 	_playerGrid->SetPos(D3DXVECTOR2(-1, _topPanel->GetSize().y + 30.0f));
 
-	menu()->GetUserChat()->inputPos(D3DXVECTOR2(_stateBg->GetSize().x, vpSize.y - _bottomPanel->GetSize().y - 10.0f));
+	menu()->GetUserChat()->inputPos(D3DXVECTOR2(_moneyBg->GetSize().x + 10.0f, vpSize.y - _bottomPanel->GetSize().y - 10.0f));
 	menu()->GetUserChat()->inputSize(D3DXVECTOR2(vpSize.x - _stateBg->GetSize().x - _moneyBg->GetSize().x, 300.0f));
 
 	menu()->GetUserChat()->linesPos(D3DXVECTOR2(vpSize.x - 10.0f, _topPanel->GetSize().y));
@@ -5715,62 +6503,51 @@ void RaceMainFrame::OnInvalidate()
 		}
 	}
 
-	if (HasString(svPassInfo))
-	{
-		_labels[mlPassInfo]->SetText(lsl::StrFmt(GetString(svPassInfo).c_str(), 
-			GetString(tournament().GetCurPlanet().GetName()).c_str(),
-			tournament().GetCurTrackIndex() + 1,
-			menu()->IsCampaign() ? tournament().GetCurPlanet().GetTracks().size() : tournament().GetCurPlanet().GetTrackList().size()));
-	}
+	const int points = menu()->GetRace()->GetTotalPoints();
+	const int requiredPoints = tournament().GetCurPlanet().GetRequestPoints(
+		tournament().GetCurPlanet().GetPass());
+	const int division = tournament().GetCurPlanet().GetPass();
+	const std::string divisionName = division <= 1 ? "B" : "A";
+	const size_t totalRaces = menu()->IsCampaign()
+		? tournament().GetCurPlanet().GetTracks().size()
+		: tournament().GetCurPlanet().GetTrackList().size();
+	_labels[mlTournamet]->SetText(
+		std::string("CAMPEONATO - DIVISÃO ") + divisionName);
+	_championValues[0]->SetText(menu()->FormatCurrency(player()->GetMoney()));
+	_championValues[1]->SetText(divisionName);
+	_championValues[2]->SetText(lsl::StrFmt("%u DE %u",
+		tournament().GetCurTrackIndex() + 1, static_cast<unsigned>(totalRaces)));
+	_championValues[3]->SetText(""); // PONTUACAO is the section heading; ATUAL shows the value.
+	_championValues[4]->SetText(lsl::StrFmt("%d", requiredPoints));
+	_championValues[5]->SetText(lsl::StrFmt("%d", points));
 
-	if (HasString(svTournamentInfo))
-	{
-		int points = menu()->GetRace()->GetTotalPoints();
-		int reqPoints = tournament().GetCurPlanet().GetRequestPoints(tournament().GetCurPlanet().GetPass());
-		int pass = tournament().GetCurPlanet().GetPass();
-		std::string passStr = "A";
-		if (pass <= 1)
-			passStr = "B";
+	const std::string playerName = player()->GetName();
+	const bool hasPlayerPhoto = !playerName.empty() && playerName != "svNull"
+		&& player()->GetPhoto() != NULL;
+	const bool usePlayerCardAlphaQa = _playerCardAlphaQaEnabled
+		&& !_hudAtlasBaseQaEnabled
+		&& hasPlayerPhoto;
+	_photoImages[0]->SetVisible(hasPlayerPhoto);
+	if (hasPlayerPhoto)
+		_photoImages[0]->GetMaterial().GetSampler().SetTex(player()->GetPhoto());
+	for (int i = 0; i < 4; ++i)
+		_topCardFrames[i]->SetVisible(!_hudAtlasBaseQaEnabled
+			&& !(i == 0 && usePlayerCardAlphaQa));
+	if (_topHudBaseQa)
+		_topHudBaseQa->SetVisible(_hudAtlasBaseQaEnabled);
+	if (_playerPhotoFrameQa)
+		_playerPhotoFrameQa->SetVisible(usePlayerCardAlphaQa);
 
-		_labels[mlTournamentInfo]->SetText(lsl::StrFmt(GetString(svTournamentInfo).c_str(),
-			passStr.c_str(),
-			reqPoints,
-			points));
-	}
-
-	_photoImages[0]->GetMaterial().GetSampler().SetTex(player()->GetPhoto());
-	_photoImages[0]->SetSize(menu()->StretchImage(_photoImages[0]->GetMaterial(), _frameImages[0]->GetSize()));
-
-	_photoImages[1]->GetMaterial().GetSampler().SetTex(tournament().GetCurPlanet().GetBoss().photo);
-	_photoImages[1]->SetSize(menu()->StretchImage(_photoImages[1]->GetMaterial(), _frameImages[1]->GetSize()));
-
-	const std::string wheaterImg[Environment::cWheaterEnd] = {"GUI\\fair.png", "GUI\\night.png", "GUI\\cloudy.png", "GUI\\rainy.png", "GUI\\fair.png", "GUI\\cloudy.png", "GUI\\fair.png", "GUI\\fair.png", "GUI\\fair.png"};
-	_wheater->GetMaterial().GetSampler().SetTex(GetTexture(wheaterImg[tournament().GetWheater()]));
-	_wheater->SetSize(menu()->GetImageSize(_wheater->GetMaterial()));
-
-	Player::SlotType playerSlots[6] = {Player::stWeapon1, Player::stWeapon2, Player::stWeapon3, Player::stWeapon4, Player::stHyper, Player::stMine};
-	for (int i = 0; i < 6; ++i)
-	{
-		Slot* slot = player()->GetSlotInst(playerSlots[i]);
-		_chargeBars[i]->SetVisible(slot != NULL);
-
-		_slots[i]->SetVisible(slot != NULL);
-		if (slot)
-		{
-			WeaponItem& wpn = slot->GetItem<WeaponItem>();
-			_chargeBars[i]->SetProgress(lsl::ClampValue(wpn.GetCntCharge() / 7.0f, 0.0f, 1.0f));
-
-			gui::Mesh3d* mesh3d = static_cast<gui::Mesh3d*>(_slots[i]->GetBox()->GetChildren().front());
-			mesh3d->SetMesh(slot->GetItem().GetMesh());
-			mesh3d->GetOrCreateMaterial()->GetSampler().SetTex(slot->GetItem().GetTexture());
-			mesh3d->GetOrCreateMaterial()->GetSampler().SetFiltering(graph::BaseSampler::sfAnisotropic);
-		}
-	}
+	const Planet::PlayerData boss = tournament().GetCurPlanet().GetBoss();
+	_photoImages[1]->SetVisible(boss.photo != NULL);
+	_photoImages[1]->GetMaterial().GetSampler().SetTex(boss.photo);
+	const std::string bossName = GetString(boss.name);
+	const bool hasBossName = !bossName.empty() && bossName != "svNull";
+	_bossPilotLabel->SetVisible(hasBossName);
+	_bossPilotLabel->SetText(hasBossName ? std::string("PILOTO: ") + bossName : "");
 
 	_raceMenu->carFrame()->SetCar(player()->GetCar().record, player()->GetColor());
 	_raceMenu->carFrame()->SetSlots(player(), false);
-
-	_labels[mlMoney]->SetText(menu()->FormatCurrency(player()->GetMoney()));
 
 	Planet& bossPlanet = tournament().GetCurPlanet();
 	if (bossPlanet.GetBoss().cars.size() > 0)
@@ -5778,7 +6555,8 @@ void RaceMainFrame::OnInvalidate()
 	else
 		_raceMenu->CreateCar(_viewportCar, NULL);
 
-	_raceMenu->UpdateStats(_raceMenu->carFrame()->GetCar(), player(), _armorBar, _speedBar, _damageBar, _armorBarValue, _damageBarValue, _speedBarValue);
+	UpdateCarStats();
+	UpdateBossStats();
 
 	UpdatePlayers();
 }
@@ -5792,7 +6570,48 @@ bool RaceMainFrame::OnClick(gui::Widget* sender, const gui::MouseClick& mClick)
 		return true;
 	}
 
-	if (sender == _menuItems[miStartRace])
+	if (sender == _startRaceAction)
+	{
+		const float scale = _bottomMenuFrame->GetSize().x / cBottomMenuCanvasWidth;
+		const D3DXVECTOR2 local = _bottomPanel->WorldToLocalCoord(
+			sender->LocalToWorldCoord(mClick.coord));
+		const float canvasX = local.x / scale + cBottomMenuCanvasWidth / 2.0f;
+		const float scaleY = _bottomMenuFrame->GetSize().y / cBottomMenuCanvasHeight;
+		if (scaleY <= 0.0f) return false;
+		const float canvasY = (local.y - _bottomMenuFrame->GetPos().y) / scaleY + cBottomMenuCanvasHeight / 2.0f;
+		if (!HudPointInPolygon(canvasX, canvasY, cHudActionHitPolygon,
+			ARRAY_LENGTH(cHudActionHitPolygon)))
+			return true;
+	}
+	else
+	{
+		for (int i = 0; i < cMenuItemEnd; ++i)
+		{
+			if (sender != _menuItems[i])
+				continue;
+			const float scale = _bottomMenuFrame->GetSize().x / cBottomMenuCanvasWidth;
+			const D3DXVECTOR2 local = _bottomPanel->WorldToLocalCoord(
+				sender->LocalToWorldCoord(mClick.coord));
+			const float canvasX = local.x / scale + cBottomMenuCanvasWidth / 2.0f;
+			const float scaleY = _bottomMenuFrame->GetSize().y / cBottomMenuCanvasHeight;
+			if (scaleY <= 0.0f) return false;
+			const float canvasY = (local.y - _bottomMenuFrame->GetPos().y) / scaleY + cBottomMenuCanvasHeight / 2.0f;
+			HudPoint hitPolygon[ARRAY_LENGTH(cHudButtonHitPolygonOffsets)];
+			for (unsigned point = 0; point < ARRAY_LENGTH(cHudButtonHitPolygonOffsets); ++point)
+			{
+				hitPolygon[point].x = cHudButtonHitRects[i].x
+					+ cHudButtonHitPolygonOffsets[point].x;
+				hitPolygon[point].y = cHudButtonHitRects[i].y
+					+ cHudButtonHitPolygonOffsets[point].y;
+			}
+			if (!HudPointInPolygon(canvasX, canvasY, hitPolygon,
+				ARRAY_LENGTH(hitPolygon)))
+				return true;
+			break;
+		}
+	}
+
+	if (sender == _menuItems[miStartRace] || sender == _startRaceAction)
 	{
 		if (menu()->IsNetGame())
 		{
@@ -6161,6 +6980,8 @@ void RaceMenu::UpdateStats(Garage::Car* car, Player* player, gui::ProgressBar* a
 
 void RaceMenu::OnProgress(float deltaTime)
 {
+	if (_mainFrame->visible())
+		_mainFrame->UpdateBottomMenuVisuals();
 	if (_carFrame->visible())
 		_carFrame->OnProgress(deltaTime);
 	if (_spaceshipFrame->visible())

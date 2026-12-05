@@ -518,34 +518,56 @@ private:
 	RaceMenu* _raceMenu;
 
 	gui::Button* _menuItems[cMenuItemEnd];
+	gui::Button* _startRaceAction;
 	gui::Label* _labels[cLabelEnd];
 
 	gui::PlaneFon* _bottomPanel;
+	gui::PlaneFon* _bottomMenuBacking;
+	gui::PlaneFon* _bottomMenuFrame;
+	gui::PlaneFon* _bottomMenuButtons[cMenuItemEnd];
+	gui::PlaneFon* _bottomMenuHoverGlow[cMenuItemEnd];
+	float _bottomMenuHover[cMenuItemEnd] = {};
+	double _bottomMenuHoverTime = 0.0;
+	gui::PlaneFon* _bottomMenuIcons[cMenuItemEnd];
+	gui::PlaneFon* _bottomMenuLabels[cMenuItemEnd];
+	gui::PlaneFon* _bottomMenuActionStates[4];
+	gui::PlaneFon* _bottomMenuActionContent;
 	gui::PlaneFon* _topPanel;
+	gui::PlaneFon* _topCardFrames[4];
+	gui::PlaneFon* _topHudBaseQa;
+	bool _hudAtlasBaseQaEnabled;
 	gui::PlaneFon* _moneyBg;
-	gui::PlaneFon* _stateBg;
-	gui::PlaneFon* _wheater;
-	gui::PlaneFon* _frameImages[3];
+	gui::PlaneFon* _carStatCardFrame;
+	gui::Dummy* _stateBg;
+	gui::PlaneFon* _championIcons[3];
+	gui::Label* _championLabels[6];
+	gui::Label* _championValues[6];
+	gui::PlaneFon* _carStatIcons[3];
+	gui::Label* _carStatNames[3];
+	gui::Label* _carStatValues[3];
+	gui::PlaneFon* _bossStatIcons[3];
+	gui::Label* _bossPilotLabel;
 	gui::PlaneFon* _photoImages[2];
-	gui::ProgressBar* _chargeBars[6];
-	gui::ViewPort3d* _slots[6];
-	gui::ProgressBar* _speedBar;
-	gui::ProgressBar* _armorBar;
-	gui::ProgressBar* _damageBar;
-	gui::Label* _armorBarValue;
-	gui::Label* _damageBarValue;
-	gui::Label* _speedBarValue;
+	gui::PlaneFon* _playerPhotoFrameQa;
+	bool _playerCardAlphaQaEnabled;
+	gui::PlaneFon* _carStatTracks[3][10];
+	gui::ProgressBar* _carStatBars[3][10];
+	gui::PlaneFon* _bossStatTracks[3][10];
+	gui::ProgressBar* _bossStatBars[3][10];
 	gui::Label* _netInfo;
 
 	gui::ViewPort3d* _viewportCar;
 	gui::Dummy* _playerGrid;
 	Players _players;
+	bool _bottomMenuInteracted;
 
 	void RaceRady(bool ready);	
 
 	PlayerBox* AddPlayer(NetPlayer* netPlayer, unsigned index);
 	void AdjustPlayer(PlayerBox* box, bool invert);
 	void UpdatePlayers();
+	void UpdateCarStats();
+	void UpdateBossStats();
 protected:	
 	virtual void OnShow(bool value);
 	virtual void OnAdjustLayout(const D3DXVECTOR2& vpSize);
@@ -555,6 +577,7 @@ protected:
 public:
 	RaceMainFrame(Menu* menu, RaceMenu* raceMenu, gui::Widget* parent);
 	virtual ~RaceMainFrame();
+	void UpdateBottomMenuVisuals();
 
 	void OnReceiveCmd(const net::NetMessage& msg, const net::NetCmdHeader& header, const void* data, unsigned size);
 	void OnConnectedPlayer(NetPlayer* sender);

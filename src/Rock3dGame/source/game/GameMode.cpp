@@ -25,6 +25,17 @@ namespace game
 const char* GameMode::cBusyActionStr[cBusyActionEnd] = {"baSkip", "baQueue", "baReplace"};
 const lsl::string GameMode::cPrefCameraStr[GameMode::cPrefCameraEnd] = {"pcThirdPerson", "pcIsometric"};
 
+namespace
+{
+
+const char* const cQuickRaceHubFlag = "quick-race-hub.local";
+
+bool IsQuickRaceHubEnabled()
+{
+	return lsl::FileSystem::GetInstance()->FileExists(cQuickRaceHubFlag);
+}
+
+}
 
 
 
@@ -794,14 +805,28 @@ void GameMode::StartGame()
 
 	_menu = new Menu(this);
 	_menu->SetState(Menu::msMain2);
-	_menu->ShowMusicInfo(_menuMusic->GetCurTrack().band, _menuMusic->GetCurTrack().name);
+	const bool quickRaceHub = IsQuickRaceHubEnabled() && !_prefCameraAutodetect && !_discreteVideoChanged;
+	if (!quickRaceHub)
+		_menu->ShowMusicInfo(_menuMusic->GetCurTrack().band, _menuMusic->GetCurTrack().name);
 
 #ifdef STEAM_SERVICE
 	if (!_steamService->isInit())
 		_menu->ShowSteamErrorMessage();
 	else
 #endif
-		CheckStartupMenu();
+	{
+		if (quickRaceHub)
+		{
+			LSL_LOG("local quick startup: Race Hub after vehicle preparation");
+			_menu->StartMatch(Race::rmChampionship, gdNormal, NULL, false, NULL, true);
+		}
+		else
+			CheckStartupMenu();
+	}
+
+	const char* hudTestMode = std::getenv("RRR3D_HUD_TEST");
+	if (hudTestMode && hudTestMode[0] == '1')
+		_menu->StartMatch(Race::rmSkirmish, gdNormal, NULL, false);
 
 #ifndef _WIN32
 	AutoRace();
@@ -1625,7 +1650,7 @@ void GameMode::LoadConfig(bool discreteVideoChanges)
 
 void GameMode::SaveGame(bool saveProfile)
 {	
-	if (saveProfile)
+	if (saveProfile && !(IsQuickRaceHubEnabled() && lsl::FileSystem::GetInstance()->FileExists("quick-race-hub-preview-stats.local")))
 	{
 		_race->SaveLib();
 		_race->SaveProfile();
@@ -1662,6 +1687,11 @@ void GameMode::StartMatch(Race::Mode mode, Difficulty difficulty, Race::Profile*
 
 void GameMode::ExitMatch(bool saveGame)
 {
+	const char* hudTestMode = std::getenv("RRR3D_HUD_TEST");
+	const bool preserveTestProfile = hudTestMode && hudTestMode[0] == '1';
+	if (preserveTestProfile)
+		saveGame = false;
+
 	Race::Profile* emptyProfile = _race->GetProfile();
 	if (emptyProfile && _race->FindProfile(emptyProfile) == _race->GetProfiles().end())
 		emptyProfile = NULL;
@@ -1686,7 +1716,7 @@ void GameMode::ExitMatch(bool saveGame)
 	{
 		emptyProfile->Release();
 		_race->DelProfile(emptyProfile);
-		SaveGame(true);
+		SaveGame(!preserveTestProfile);
 	}
 }
 
@@ -1708,6 +1738,10 @@ void GameMode::ExitRace(bool saveGame, const Race::Results* results)
 {
 	if (_race == NULL || !_race->IsStartRace())
 		return;
+
+	const char* hudTestMode = std::getenv("RRR3D_HUD_TEST");
+	if (hudTestMode && hudTestMode[0] == '1')
+		saveGame = false;
 
 	_finishTime = -1;
 	_startRace = -1;

@@ -2500,9 +2500,61 @@ void ResourceManager::LoadGUI()
 
 	//race
 	LoadImage("GUI\\bottomPanel.png", 1, false, false, -1, true);
+	{
+		const std::string hudRoot = "..\\..\\..\\assets\\ui\\hud-inferior\\";
+		const char* const buttonIds[] = {
+			"corrida", "upgrades", "loja", "viajar", "conquistas", "opcoes", "sair"
+		};
+		const char* const buttonStates[] = {
+			"idle", "hover", "selected", "selected_hover", "pressed", "disabled"
+		};
+		const std::string alignedRoot = hudRoot + "aligned\\";
+		LoadImage(alignedRoot + "racehub-reference-bottom.png", 1, false, false, -1, true);
+		for (unsigned i = 0; i < sizeof(buttonIds) / sizeof(buttonIds[0]); ++i)
+		{
+			for (unsigned j = 0; j < sizeof(buttonStates) / sizeof(buttonStates[0]); ++j)
+				LoadImage(alignedRoot + "states\\" + buttonIds[i] + "-"
+					+ buttonStates[j] + ".png", 1, false, false, -1, true);
+			LoadImage(alignedRoot + "icons\\" + buttonIds[i] + ".png",
+				1, false, false, -1, true);
+			LoadImage(alignedRoot + "labels\\" + buttonIds[i] + ".png",
+				1, false, false, -1, true);
+		}
+		const char* const alignedActionStates[] = {"idle", "hover", "pressed", "disabled"};
+		for (unsigned i = 0; i < sizeof(alignedActionStates) / sizeof(alignedActionStates[0]); ++i)
+			LoadImage(alignedRoot + "states\\iniciar-corrida-"
+				+ alignedActionStates[i] + ".png", 1, false, false, -1, true);
+		LoadImage(alignedRoot + "iniciar-corrida-content.png",
+			1, false, false, -1, true);
+	}
 	LoadImage("GUI\\topPanel.png", 1, false, false, -1, true);
 	LoadImage("GUI\\moneyBg.png", 1, false, false, -1, true);
 	LoadImage("GUI\\statFrame.png", 1, false, false, -1, true);	
+	{
+		const std::string hudTopFrameRoot =
+			"..\\..\\..\\assets\\ui\\hud\\top-frames\\";
+		const char* const hudTopFrames[] = {
+			"player-frame.png",
+			"player-frame-alpha-qa.png",
+			"racehub-top-base-qa.png",
+			"championship-frame.png",
+			"boss-frame.png",
+			"boss-car-frame.png",
+			"car-selection-damage.png",
+			"car-selection-armor.png",
+			"car-selection-speed.png",
+			"car-selection-damage_segment.png",
+			"car-selection-armor_segment.png",
+			"car-selection-speed_segment.png",
+			"car-selection-empty_segment.png",
+			"championship-division.png",
+			"championship-races.png"
+		};
+		for (unsigned i = 0; i < sizeof(hudTopFrames) / sizeof(hudTopFrames[0]); ++i)
+			LoadImage(hudTopFrameRoot + hudTopFrames[i], 1, false, false, -1, true);
+		LoadImage("..\\..\\..\\assets\\ui\\hud\\card_infos_car.png",
+			1, false, false, -1, true);
+	}
 	LoadImage("GUI\\buttonBg1.png", 1, false, false, -1, true);
 	LoadImage("GUI\\buttonBgSel1.png", 1, false, false, -1, true);
 	LoadImage("GUI\\icoStart.png", 1, false, false, -1, true);
@@ -2761,6 +2813,8 @@ void ResourceManager::LoadGUI()
 	LoadFont("ShopPerformanceBodyCompact", 12, FW_BOLD, true, "Arial Black");
 	LoadFont("ShopPerformanceValue", 18, FW_BOLD, true, "Arial Black");
 	LoadFont("ShopPerformanceValueCompact", 14, FW_BOLD, true, "Arial Black");
+	LoadFont("RaceHubStatValue", 28, FW_BOLD, true, "Arial Black");
+	LoadFont("RaceHubStatValueCompact", 19, FW_BOLD, true, "Arial Black");
 	//
 	LoadFont("Item", 32, 0, false, "Verdana");
 	//14

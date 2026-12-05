@@ -249,7 +249,7 @@ public:
 	//matchmaking
 	void InitializeNet();
 	void FinalizateNet();
-	void StartMatch(Race::Mode mode, Difficulty difficulty, Race::Profile* profile, bool netGame, net::INetAcceptorImpl* impl = NULL);
+	void StartMatch(Race::Mode mode, Difficulty difficulty, Race::Profile* profile, bool netGame, net::INetAcceptorImpl* impl = NULL, bool startAtRaceHub = false);
 	void ExitMatch(bool kicked = false);
 	//
 	bool ConnectMatch(const net::Endpoint& endpoint, bool useDefaultPort, net::INetAcceptorImpl* impl = NULL);
