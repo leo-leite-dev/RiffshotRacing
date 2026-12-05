@@ -1322,7 +1322,7 @@ void Player::ApplyMobility()
 	if (record && car)
 	{
 		MapObjRec* fallbackRecord = 0;
-		if (record->GetName() == "axel" && _race)
+		if (_race && rideHeightQA::AppliesTo(record->GetName()))
 			fallbackRecord = _race->GetCar("marauder");
 
 		CarMotorDesc motorDesc = car->GetMotorDesc();
@@ -1573,7 +1573,7 @@ void Player::OnProgress(float deltaTime)
 	{
 		_car.Update(deltaTime);
 
-		if (IsHuman() && _race && _race->IsCampaign() && rideHeightQA::IsTarget(_car.record->GetName()))
+		if (IsHuman() && _race && _race->IsCampaign() && _car.record && rideHeightQA::AppliesTo(_car.record->GetName()))
 		{
 			const auto found = rideHeightRace.find(this);
 			if (found != rideHeightRace.end() && found->second.appliedCm < 0)
@@ -1730,7 +1730,7 @@ void Player::CreateCar(bool newRace)
 		ApplyMobility();
 	}
 
-	if (IsHuman() && _race && _race->IsCampaign() && rideHeightQA::IsTarget(_car.record->GetName()))
+	if (IsHuman() && _race && _race->IsCampaign() && _car.record && rideHeightQA::AppliesTo(_car.record->GetName()))
 	{
 		const int cm = rideHeightQA::Get(_car.record->GetName());
 		auto existing = rideHeightRace.find(this);

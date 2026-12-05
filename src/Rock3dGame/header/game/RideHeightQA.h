@@ -23,6 +23,11 @@ inline bool IsTarget(const std::string& car)
     return car == "axel";
 }
 
+inline bool AppliesTo(const std::string& car)
+{
+    return Enabled() && IsTarget(car);
+}
+
 inline int DefaultCm(const std::string& car)
 {
     return IsTarget(car) ? -5 : 0;
@@ -30,7 +35,7 @@ inline int DefaultCm(const std::string& car)
 
 inline int Get(const std::string& car)
 {
-    if (!IsTarget(car))
+    if (!AppliesTo(car))
         return 0;
     const auto at = Values().find(car);
     return at == Values().end() ? DefaultCm(car) : at->second;
@@ -38,7 +43,7 @@ inline int Get(const std::string& car)
 
 inline int Set(const std::string& car, int cm)
 {
-    if (!IsTarget(car))
+    if (!AppliesTo(car))
         return 0;
     cm = cm < -8 ? -8 : (cm > 6 ? 6 : cm);
     if (cm == DefaultCm(car))

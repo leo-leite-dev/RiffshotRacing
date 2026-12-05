@@ -750,7 +750,7 @@ void CarFrame::SetCar(Garage::Car* value, const D3DXCOLOR& color, bool secret)
 			_carMapObj->GetGameObj().GetGrActor().SetVisible(visible());
 
 			SetCarColor(color);
-			if (rideHeightQA::IsTarget(_car->GetRecord()->GetName()))
+			if (rideHeightQA::AppliesTo(_car->GetRecord()->GetName()))
 				AdjustRideHeightBody(rideHeightQA::Get(_car->GetRecord()->GetName()));
 		}
 
