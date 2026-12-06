@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include "game/AxelVisualFit.h"
 #include "game/GameCar.h"
 
 #include "game/Logic.h"
@@ -197,8 +198,13 @@ void CarWheel::PxSyncWheel(float alpha)
 	D3DXQuaternionRotationAxis(&quat1, &ZVector, _steerAngle);
 	D3DXQuaternionRotationAxis(&quat2, &YVector, _summAngle);
 
+	const auto* car = _owner && _owner->GetOwner() ? _owner->GetOwner()->GetMapObj() : nullptr;
+	const bool isAxel = car && car->GetRecord() && axelVisualFit::IsAxel(car->GetRecord()->GetName());
+	const bool useFit = isAxel && axelVisualFit::GetFit().valid;
+	const unsigned corner = axelVisualFit::Corner(t.x, t.y);
+
 	D3DXQUATERNION resRot = quat2 * quat1;
-	if (invertWheel)
+	if (useFit ? (corner & 1u) != 0 : invertWheel)
 	{
 		D3DXQUATERNION invRot;
 		D3DXQuaternionRotationAxis(&invRot, &ZVector, D3DX_PI);
@@ -216,7 +222,15 @@ void CarWheel::PxSyncWheel(float alpha)
 		D3DXVec3Lerp(&resPos, &_pxPrevPos, &resPos, alpha);	
 	else
 		_pxPrevPos = resPos;
-	GetGrActor().SetPos(resPos + _offset);
+	if (useFit)
+	{
+		const auto& anchor = axelVisualFit::GetFit().points[corner];
+		// The shape still supplies suspension travel, steer and spin.
+		GetGrActor().SetPos(D3DXVECTOR3(anchor.x + resPos.x - t.x,
+			anchor.y + resPos.y - t.y, resPos.z + axelVisualFit::Radius(corner) - r));
+	}
+	else
+		GetGrActor().SetPos(resPos + _offset);
 }
 
 void CarWheel::OnProgress(float deltaTime)

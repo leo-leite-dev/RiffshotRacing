@@ -1,0 +1,81 @@
+<?xml version='1.0' encoding='utf-8'?>
+<axelWorkshopEntries>
+  <wheel1>
+    <axel>
+      <car lib="world\db\ctCar">world\db\root\ctCar\axel</car>
+      <longTire>
+        <extremumSlip>0.5</extremumSlip>
+        <extremumValue>6.5</extremumValue>
+        <asymptoteSlip>3</asymptoteSlip>
+        <asymptoteValue>6.4</asymptoteValue>
+      </longTire>
+      <latTire>
+        <extremumSlip>0.3</extremumSlip>
+        <extremumValue>2</extremumValue>
+        <asymptoteSlip>2</asymptoteSlip>
+        <asymptoteValue>1.5</asymptoteValue>
+      </latTire>
+      <maxTorque>0</maxTorque>
+      <life>0</life>
+      <tireSpring>2</tireSpring>
+      <maxSpeed>42</maxSpeed>
+    </axel>
+  </wheel1>
+  <truba1>
+    <axel>
+      <car lib="world\db\ctCar">world\db\root\ctCar\axel</car>
+      <longTire>
+        <extremumSlip>0</extremumSlip>
+        <extremumValue>0</extremumValue>
+        <asymptoteSlip>0</asymptoteSlip>
+        <asymptoteValue>0</asymptoteValue>
+      </longTire>
+      <latTire>
+        <extremumSlip>0</extremumSlip>
+        <extremumValue>0</extremumValue>
+        <asymptoteSlip>0</asymptoteSlip>
+        <asymptoteValue>0</asymptoteValue>
+      </latTire>
+      <maxTorque>100</maxTorque>
+      <life>0</life>
+    </axel>
+  </truba1>
+  <engine1>
+    <axel>
+      <car lib="world\db\ctCar">world\db\root\ctCar\axel</car>
+      <longTire>
+        <extremumSlip>0</extremumSlip>
+        <extremumValue>0</extremumValue>
+        <asymptoteSlip>0</asymptoteSlip>
+        <asymptoteValue>0</asymptoteValue>
+      </longTire>
+      <latTire>
+        <extremumSlip>0</extremumSlip>
+        <extremumValue>0</extremumValue>
+        <asymptoteSlip>0</asymptoteSlip>
+        <asymptoteValue>0</asymptoteValue>
+      </latTire>
+      <maxTorque>900</maxTorque>
+      <life>0</life>
+    </axel>
+  </engine1>
+  <armor1>
+    <axel>
+      <car lib="world\db\ctCar">world\db\root\ctCar\axel</car>
+      <longTire>
+        <extremumSlip>0</extremumSlip>
+        <extremumValue>0</extremumValue>
+        <asymptoteSlip>0</asymptoteSlip>
+        <asymptoteValue>0</asymptoteValue>
+      </longTire>
+      <latTire>
+        <extremumSlip>0</extremumSlip>
+        <extremumValue>0</extremumValue>
+        <asymptoteSlip>0</asymptoteSlip>
+        <asymptoteValue>0</asymptoteValue>
+      </latTire>
+      <maxTorque>0</maxTorque>
+      <life>40</life>
+    </axel>
+  </armor1>
+</axelWorkshopEntries>

@@ -1,0 +1,6 @@
+Application,ProcessID,SwapChainAddress,Runtime,SyncInterval,Dropped,TimeInSeconds,msBetweenPresents,msBetweenDisplayChange,PresentMode
+RRR3d.exe,1234,0x1,D3D9,1,0,1.000,10,10,Hardware Composed: Independent Flip
+RRR3d.exe,1234,0x1,D3D9,1,0,1.010,20,20,Hardware Composed: Independent Flip
+RRR3d.exe,1234,0x1,D3D9,1,0,1.030,30,30,Hardware Composed: Independent Flip
+RRR3d.exe,1234,0x1,D3D9,1,1,1.060,40,40,Hardware Composed: Independent Flip
+Other.exe,9999,0x2,D3D9,1,0,1.000,100,100,Hardware Composed: Independent Flip

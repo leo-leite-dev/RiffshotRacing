@@ -371,6 +371,7 @@ private:
 	unsigned _arrowSequenceIndex[cArrowEnd];
 	float _arrowAnimationElapsedMs[cArrowEnd];
 	D3DXVECTOR2 _arrowBaseSize[cArrowEnd];
+	bool _exitPending;
 	bool _confirmPending;
 	float _confirmElapsed;
 	int _confirmGamerId;
@@ -655,6 +656,7 @@ private:
 	Player* _player;
 	State _state;
 	State _lastState;
+	bool _offlineRaceStartPending = false;
 
 	gui::Dummy* _root;
 
@@ -691,6 +693,7 @@ public:
 	void UpdateStats(Garage::Car* car, Player* player, gui::ProgressBar* armorBar, gui::ProgressBar* speedBar, gui::ProgressBar* damageBar, gui::Label* armorBarValue, gui::Label* damageBarValue, gui::Label* speedBarValue);
 
 	void OnProgress(float deltaTime);
+	void QueueOfflineRaceStart() { _offlineRaceStartPending = true; }
 
 	Player* GetPlayer();
 	gui::Widget* GetRoot();

@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include "game/AxelVisualFit.h"
 #include "game/Menu.h"
 
 #include "game/PilotCatalog.h"
@@ -881,6 +882,28 @@ void CarFrame::SetCar(Garage::Car* value, const D3DXCOLOR& color, bool secret)
 			gameCar.SetWorldPos(previewPos);
 			if (isAxel)
 			{
+				const auto& fit = axelVisualFit::GetFit();
+				bool haveFit = fit.valid;
+				unsigned used = 0;
+				for (auto it = gameCar.GetWheels().begin(); it != gameCar.GetWheels().end() && haveFit; ++it)
+				{
+					const auto pt = (*it)->GetPos();
+					const unsigned corner = axelVisualFit::Corner(pt.x, pt.y);
+					haveFit = (used & (1u << corner)) == 0;
+					used |= 1u << corner;
+				}
+				haveFit = haveFit && used == 15;
+				if (haveFit)
+				{
+					for (auto it = gameCar.GetWheels().begin(); it != gameCar.GetWheels().end(); ++it)
+					{
+						const auto pt = (*it)->GetPos();
+						const unsigned corner = axelVisualFit::Corner(pt.x, pt.y);
+						auto& draw = (*it)->GetGrActor();
+						draw.SetPos(fit.points[corner]);
+						draw.SetRot((corner & 1u) ? D3DXQUATERNION(0, 0, 1, 0) : NullQuaternion);
+					}
+				}
 				// The garage platform under all four tires is z=-0.695.
 				// Ground the preview against the rendered tire bounds rather than the PhysX radius.
 				const float floorZ = _garageMapObj->GetGameObj().GetWorldPos().z - 0.695f;
@@ -895,7 +918,7 @@ void CarFrame::SetCar(Garage::Car* value, const D3DXCOLOR& color, bool secret)
 					{
 						auto& wheel = (*it)->GetGrActor();
 						const float gap = wheel.GetWorldAABB(true).min.z - floorZ;
-						if (std::abs(gap) < 0.12f)
+						if (!haveFit && std::abs(gap) < 0.12f)
 						{
 							auto pos = wheel.GetPos();
 							pos.z -= gap;
@@ -4252,7 +4275,7 @@ GamersFrame::GamersFrame(Menu* menu, RaceMenu* raceMenu, gui::Widget* parent):
 	_selectHeroSequenceIndex(0), _selectHeroAnimationElapsedMs(0.0f),
 	_pilotSkillGlowFrame(cPilotSkillGlowFrameCount), _pilotSkillGlowElapsedMs(0.0f),
 	_pilotSkillInfoPulseElapsedMs(0.0f),
-	_confirmPending(false), _confirmElapsed(0.0f), _confirmGamerId(-1),
+	_exitPending(false), _confirmPending(false), _confirmElapsed(0.0f), _confirmGamerId(-1),
 	_backgroundFill(NULL), _background(NULL), _portraitFrame(NULL), _pilotSkillIcon(NULL), _pilotSkillGlow(NULL), _pilotSkillInfoIcon(NULL),
 	_pilotSkillCardBackground(NULL), _pilotSkillVideoPlane(NULL),
 	_pilotSkillCardTitle(NULL), _pilotSkillCardDescriptionLabel(NULL), _pilotSkillCardDescription(NULL),
@@ -4602,6 +4625,7 @@ void GamersFrame::LayoutPilotVehicleViewport()
 
 void GamersFrame::OnShow(bool value)
 {
+	_exitPending = false;
 	if (value)
 	{
 		_confirmPending = false;
@@ -4753,7 +4777,7 @@ void GamersFrame::LayoutPilotNameplate()
 
 bool GamersFrame::OnClick(gui::Widget* sender, const gui::MouseClick& mClick)
 {
-	if (_confirmPending)
+	if (_confirmPending || _exitPending)
 		return true;
 	if (sender == _pilotSkillIcon || sender == _pilotSkillInfoIcon)
 	{
@@ -4786,7 +4810,8 @@ bool GamersFrame::OnClick(gui::Widget* sender, const gui::MouseClick& mClick)
 	}
 	if (sender == _backButton)
 	{
-		menu()->ExitMatch();
+		// Exit after the input dispatcher finishes releasing deferred widgets.
+		_exitPending = true;
 		return true;
 	}
 
@@ -5334,6 +5359,12 @@ void GamersFrame::OnProgress(float deltaTime)
 {
 	if (!visible())
 		return;
+	if (_exitPending)
+	{
+		_exitPending = false;
+		menu()->ExitMatch();
+		return;
+	}
 	UpdateSelectHeroAnimation(deltaTime * 1000.0f);
 	UpdatePilotSkillGlow(deltaTime * 1000.0f);
 	UpdatePilotSkillInfoPulse(deltaTime * 1000.0f);
@@ -7301,7 +7332,7 @@ bool RaceMainFrame::OnClick(gui::Widget* sender, const gui::MouseClick& mClick)
 				RaceRady(!net()->player()->IsRaceReady());
 		}
 		else
-			menu()->StartRace();
+			_raceMenu->QueueOfflineRaceStart();
 
 		return true;
 	}
@@ -7671,6 +7702,16 @@ void RaceMenu::UpdateStats(Garage::Car* car, Player* player, gui::ProgressBar* a
 
 void RaceMenu::OnProgress(float deltaTime)
 {
+	// Do not tear down the Race Hub while the click is still being dispatched.
+	if (_offlineRaceStartPending)
+	{
+		_offlineRaceStartPending = false;
+		if (_state == msMain && _mainFrame->visible() && !_menu->IsNetGame())
+		{
+			_menu->StartRace();
+			return;
+		}
+	}
 	if (_mainFrame->visible())
 		_mainFrame->UpdateBottomMenuVisuals();
 	if (_carFrame->visible())

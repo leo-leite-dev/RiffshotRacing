@@ -13,12 +13,6 @@ namespace graph
 class RenderDriver: public lsl::Object
 {
 public:
-	static const unsigned cMinResWidth;
-	static const unsigned cMinResHeight;
-	//
-	static const unsigned cMaxResWidth;
-	static const unsigned cMaxResHeight;
-	//
 	static const unsigned cOptimalResWidth;
 	static const unsigned cOptimalResHeight;
 public:

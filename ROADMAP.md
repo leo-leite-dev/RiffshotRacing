@@ -28,6 +28,8 @@ Integrar HUD e navegação pós-loja em blocos pequenos. **Saída:** no mesmo bi
 
 Ampliar integração da campanha: regras de desbloqueio, recursos visuais, controle de textos e identidade. **Saída:** comparar casos representativos com a baseline; documentar procedência/créditos, remover embalagem de conteúdo sem direitos demonstrados, validar HUD, interface, áudio e regressões. Não reabrir sistemas já aceitos sem motivo verificável.
 
+**Campanha por piloto (planejada):** planeta natal e carro exclusivo por piloto. A estreia começa no planeta natal com veículo provisório bancado por um NPC; o resultado da corrida libera o carro do piloto conforme regra a definir. Primeiro validar uma pista adaptada pro Axel com o editor do Motor Rock; só depois avaliar circuitos feitos do zero. Ver subtarefas no Checklist.
+
 ## Etapa 7/8 · Candidato Windows e performance — trabalho paralelo, aceite após integração
 
 Montar um único candidato estável; reproduzir a mesma corrida em FHD e QHD. **Saída:** prova de resolução interna, tempos de quadro, FPS/1% low, configuração, GPU e artefatos de medição. QHD nativo/120 FPS é meta, não resultado. Disponibilização externa só se decidida e após conferência de licença dos assets e dependências. Multiplayer, se for liberado, exige uma trilha própria de comportamento e rede.

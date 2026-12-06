@@ -81,18 +81,11 @@ void D3D9RenderDriver::Init(D3DPRESENT_PARAMETERS& d3dpp, bool d3dEx)
 
 	_screenMode = GetDisplayMode();
 
-	DisplayMode minMode;
-	minMode.width = 0;
-	minMode.height = 0;
-
-	DisplayMode maxMode;
-	maxMode.width = MAXUINT;
-	maxMode.height = MAXUINT;
-
 	for (unsigned i = 0; i < _d3d9->GetAdapterModeCount(D3DADAPTER_DEFAULT, D3DFMT_X8R8G8B8); ++i)
 	{
 		D3DDISPLAYMODE d3dMode;		
-		_d3d9->EnumAdapterModes(D3DADAPTER_DEFAULT, D3DFMT_X8R8G8B8, i, &d3dMode);
+		if (_d3d9->EnumAdapterModes(D3DADAPTER_DEFAULT, D3DFMT_X8R8G8B8, i, &d3dMode) != D3D_OK)
+			continue;
 
 		DisplayMode mode;
 		mode.format = d3dMode.Format;
@@ -100,42 +93,36 @@ void D3D9RenderDriver::Init(D3DPRESENT_PARAMETERS& d3dpp, bool d3dEx)
 		mode.width = d3dMode.Width;
 		mode.refreshRate = d3dMode.RefreshRate;
 
-		if (mode.width < cMinResWidth || mode.height < cMinResHeight)
+		DisplayModes::iterator existing = _displayModes.begin();
+		for (; existing != _displayModes.end(); ++existing)
 		{
-			if (mode.width <= cMaxResWidth && mode.width >= minMode.width && mode.height <= cMaxResHeight && mode.height >= minMode.height)
-				minMode = mode;
+			if (existing->width == mode.width && existing->height == mode.height)
+				break;
 		}
-		else if (mode.width > cMaxResWidth || mode.height > cMaxResHeight)
-		{
-			if (mode.width >= cMinResWidth && mode.width <= maxMode.width && mode.height >= cMinResHeight && mode.height <= maxMode.height)
-				maxMode = mode;
-		}
+
+		if (existing == _displayModes.end())
+			_displayModes.push_back(mode);
 		else
 		{
-			_displayModes.push_back(mode);
+			const unsigned currentDistance = existing->refreshRate > 60
+				? existing->refreshRate - 60 : 60 - existing->refreshRate;
+			const unsigned newDistance = mode.refreshRate > 60
+				? mode.refreshRate - 60 : 60 - mode.refreshRate;
+			if (newDistance < currentDistance)
+				*existing = mode;
 		}
 	}
 
 	if (_displayModes.size() == 0)
-	{
-		if (minMode.width != 0 && minMode.height != 0)
-			_displayModes.push_back(minMode);
-		if (maxMode.width != MAXUINT && maxMode.height != MAXUINT)
-			_displayModes.push_back(maxMode);
-	}
+		_displayModes.push_back(_screenMode);
 
-	unsigned refreshRate = FindPrefRate();
-
-	if (refreshRate != 0)
-	{
-		for (DisplayModes::const_iterator iter = _displayModes.begin(); iter != _displayModes.end();)
+	std::sort(_displayModes.begin(), _displayModes.end(),
+		[](const DisplayMode& left, const DisplayMode& right)
 		{
-			if (iter->refreshRate != refreshRate)
-				iter = _displayModes.erase(iter);
-			else
-				++iter;
-		}
-	}
+			if (left.width != right.width)
+				return left.width < right.width;
+			return left.height < right.height;
+		});
 
 	DisplayMode dispMode;
 
@@ -155,8 +142,15 @@ void D3D9RenderDriver::Init(D3DPRESENT_PARAMETERS& d3dpp, bool d3dEx)
 		d3dpp.BackBufferHeight = _screenMode.height;
 	}
 
+	if (!d3dpp.Windowed &&
+		FindNearMode(lsl::Point(d3dpp.BackBufferWidth, d3dpp.BackBufferHeight), dispMode))
+		d3dpp.FullScreen_RefreshRateInHz = dispMode.refreshRate;
+	else if (!d3dpp.Windowed)
+		d3dpp.FullScreen_RefreshRateInHz = _screenMode.refreshRate;
+
 	if (!d3dpp.Windowed)
-		d3dpp.FullScreen_RefreshRateInHz = refreshRate;
+		d3dpp.FullScreen_RefreshRateInHz = d3dpp.FullScreen_RefreshRateInHz != 0
+			? d3dpp.FullScreen_RefreshRateInHz : FindPrefRate();
 	else
 		d3dpp.FullScreen_RefreshRateInHz = 0;
 
@@ -227,7 +221,13 @@ HRESULT D3D9RenderDriver::TestCooperativeLevel()
 HRESULT D3D9RenderDriver::Reset(D3DPRESENT_PARAMETERS& d3dpp)
 {
 	if (!d3dpp.Windowed)
-		d3dpp.FullScreen_RefreshRateInHz = FindPrefRate();
+	{
+		DisplayMode mode;
+		if (FindNearMode(lsl::Point(d3dpp.BackBufferWidth, d3dpp.BackBufferHeight), mode))
+			d3dpp.FullScreen_RefreshRateInHz = mode.refreshRate;
+		else
+			d3dpp.FullScreen_RefreshRateInHz = _screenMode.refreshRate;
+	}
 	else
 		d3dpp.FullScreen_RefreshRateInHz = 0;
 

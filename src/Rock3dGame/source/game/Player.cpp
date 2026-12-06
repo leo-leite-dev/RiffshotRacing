@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include "game/AxelVisualFit.h"
 #include "game/RideHeightQA.h"
 #include "game/World.h"
 
@@ -17,6 +18,12 @@ struct RideHeightRaceState
 {
     int appliedCm = 0;
     float renderCm = 0.0f;
+    unsigned stableFrames = 0;
+    bool matchedGrid = false;
+    float matchCm = -5.0f;
+    float matchPitch = 0.0f;
+    float renderPitch = 0.0f;
+    D3DXQUATERNION baseRenderRot = NullQuaternion;
     std::map<NxWheelShape*, float> originalDampers;
 };
 
@@ -1573,7 +1580,9 @@ void Player::OnProgress(float deltaTime)
 	{
 		_car.Update(deltaTime);
 
-		if (IsHuman() && _race && _race->IsCampaign() && _car.record && rideHeightQA::AppliesTo(_car.record->GetName()))
+		if (IsHuman() && _race && _race->IsCampaign() && _car.record &&
+		axelVisualFit::IsAxel(_car.record->GetName()) &&
+		(axelVisualFit::GetFit().valid || rideHeightQA::AppliesTo(_car.record->GetName())))
 		{
 			const auto found = rideHeightRace.find(this);
 			if (found != rideHeightRace.end() && found->second.appliedCm < 0)
@@ -1594,7 +1603,66 @@ void Player::OnProgress(float deltaTime)
 						peakCompression = std::max(peakCompression, 1.0f - extension / travel);
 					}
 				}
-				const float wanted = rideHeightQA::BodyOffsetCm(qa.appliedCm, peakCompression);
+				float wanted = rideHeightQA::BodyOffsetCm(qa.appliedCm, peakCompression);
+				float wantPitch = 0.0f;
+				if (!rideHeightQA::AppliesTo(_car.record->GetName()) && axelVisualFit::GetFit().valid)
+				{
+					const auto& reference = axelVisualFit::GetFit();
+					if (reference.valid && !qa.matchedGrid && std::abs(_car.speed) < 0.5f && peakCompression > 0.12f)
+					{
+						float z[2] = {}, x[2] = {};
+						unsigned contacts[2] = {};
+						for (auto i = _car.gameObj->GetWheels().begin(); i != _car.gameObj->GetWheels().end(); ++i)
+						{
+							auto* shape = (*i)->GetShape();
+							if (!shape || !shape->GetNxShape())
+								continue;
+							NxWheelContactData contact;
+							if (!shape->GetNxShape()->getContact(contact) || contact.contactForce <= 0)
+								continue;
+							const auto p = (*i)->GetGrActor().GetPos();
+							const unsigned axle = p.x > 0 ? 0 : 1;
+							z[axle] += p.z;
+							x[axle] += p.x;
+							++contacts[axle];
+						}
+						if (contacts[0] == 2 && contacts[1] == 2)
+							++qa.stableFrames;
+						else
+							qa.stableFrames = 0;
+						if (qa.stableFrames >= 12)
+						{
+							const float xF = x[0] * .5f, xR = x[1] * .5f;
+							const float zF = z[0] * .5f, zR = z[1] * .5f;
+							const float targetF = .5f * (reference.points[0].z + reference.points[1].z);
+							const float targetR = .5f * (reference.points[2].z + reference.points[3].z);
+							const float dzF = zF - targetF, dzR = zR - targetR;
+							if (xF - xR > 1.0f)
+							{
+								const float slope = (dzF - dzR) / (xF - xR);
+								qa.matchPitch = std::max(-0.075f, std::min(0.075f, -std::atan(slope)));
+								qa.matchCm = std::max(-22.0f, std::min(2.0f, 50.0f * (dzF + dzR - slope * (xF + xR))));
+								qa.matchedGrid = true;
+
+							}
+						}
+					}
+					if (qa.matchedGrid)
+					{
+						const float fade = std::max(0.0f, std::min(1.0f, (peakCompression - 0.60f) / 0.25f));
+						wanted = qa.matchCm * (1.0f - fade);
+						wantPitch = qa.matchPitch * (1.0f - fade);
+						auto& nodes = _car.gameObj->GetGrActor().GetNodes();
+						if (nodes.begin() != nodes.end() && std::abs(wantPitch - qa.renderPitch) > 1e-4f)
+						{
+							D3DXQUATERNION pitch;
+							D3DXQuaternionRotationAxis(&pitch, &YVector, wantPitch);
+							nodes.front().SetRot(pitch * qa.baseRenderRot);
+							qa.renderPitch = wantPitch;
+						}
+					}
+				}
+
 				// Restore clearance immediately; lower smoothly once the landing settles.
 				const float effective = wanted >= qa.renderCm ? wanted :
 					std::max(wanted, qa.renderCm - std::max(0.0f, deltaTime) * 28.0f);
@@ -1730,9 +1798,12 @@ void Player::CreateCar(bool newRace)
 		ApplyMobility();
 	}
 
-	if (IsHuman() && _race && _race->IsCampaign() && _car.record && rideHeightQA::AppliesTo(_car.record->GetName()))
+	if (IsHuman() && _race && _race->IsCampaign() && _car.record &&
+		axelVisualFit::IsAxel(_car.record->GetName()) &&
+		(axelVisualFit::GetFit().valid || rideHeightQA::AppliesTo(_car.record->GetName())))
 	{
-		const int cm = rideHeightQA::Get(_car.record->GetName());
+		const bool manualHeight = rideHeightQA::AppliesTo(_car.record->GetName());
+		const int cm = manualHeight ? rideHeightQA::Get(_car.record->GetName()) : -5;
 		auto existing = rideHeightRace.find(this);
 		if (cm != 0 || existing != rideHeightRace.end())
 		{
@@ -1742,6 +1813,15 @@ void Player::CreateCar(bool newRace)
 				rideHeightQA::ShiftRenderBody(*_car.gameObj, cm - state.renderCm);
 				state.appliedCm = cm;
 				state.renderCm = static_cast<float>(cm);
+				if (newRace)
+				{
+					state.stableFrames = 0;
+					state.matchedGrid = false;
+					state.renderPitch = 0.0f;
+					auto& nodes = _car.gameObj->GetGrActor().GetNodes();
+					if (nodes.begin() != nodes.end())
+						state.baseRenderRot = nodes.front().GetRot();
+				}
 				const float multiplier = 1.0f + rideHeightQA::DampingPercent(cm) * 0.01f;
 				for (auto iter = _car.gameObj->GetWheels().begin(); iter != _car.gameObj->GetWheels().end(); ++iter)
 				{

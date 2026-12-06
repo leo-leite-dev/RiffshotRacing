@@ -5,7 +5,9 @@
 #include "game/PilotCatalog.h"
 #include "lslSerialFileXML.h"
 
+#include <filesystem>
 #include <set>
+#include <system_error>
 
 #ifdef _DEBUG
 	//#define DEBUG_WEAPON 1
@@ -6408,6 +6410,12 @@ void Race::Profile::LoadGame(std::istream& stream)
 
 void Race::Profile::SaveGameFile()
 {
+	std::filesystem::path profileDirectory = std::filesystem::path(FileSystem::GetInstance()->appPath()) / L"Profile";
+	std::error_code createError;
+	std::filesystem::create_directories(profileDirectory, createError);
+	if (createError && !std::filesystem::is_directory(profileDirectory))
+		throw lsl::Error("Unable to create Profile directory: " + createError.message());
+
 	std::ostream* stream = FileSystem::GetInstance()->NewOutStream("Profile\\" + _name + ".xml", FileSystem::omText, 0);
 	SaveGame(*stream);
 	FileSystem::GetInstance()->FreeStream(stream);

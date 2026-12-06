@@ -1,0 +1,73 @@
+{
+  "schemaVersion": 1,
+  "requiredRuntimeFiles": [
+    "RRR3d.exe",
+    "Rock3dGame.dll",
+    "NetLib.dll",
+    "user.xml",
+    "game.xml",
+    "race.xml",
+    "db.xml",
+    "garage.xml",
+    "workshop.xml",
+    "tournamet.xml",
+    "achievment.xml"
+  ],
+  "requiredDataDirectories": [
+    "Bonus",
+    "Car",
+    "Crush",
+    "Effect",
+    "GUI",
+    "Map",
+    "Misc",
+    "Music",
+    "Shaders",
+    "Sounds",
+    "Upgrade",
+    "Video",
+    "Voice",
+    "Weapon",
+    "World1",
+    "World2",
+    "World3",
+    "World4",
+    "World5",
+    "World6"
+  ],
+  "requiredDataExtensions": [
+    ".r3d",
+    ".r3dmap",
+    ".dds",
+    ".avi",
+    ".ogg",
+    ".fx",
+    ".txt"
+  ],
+  "pilotCatalogSource": "src/Rock3dGame/source/game/PilotCatalog.cpp",
+  "externalAssetRoot": "assets",
+  "externalAssetRuntimeLookupPrefix": "Data/../../../assets",
+  "externalAssetFiles": [
+    "ui/main-menu-rock-neon.png",
+    "ui/character-selection/character-selection-background.png",
+    "ui/character-selection/player-label-01.png",
+    "ui/character-selection/pilot-arrow-left-glow.png",
+    "ui/character-selection/pilot-arrow-right-glow.png",
+    "ui/character-selection/pilot-nameplates-corrected.png",
+    "ui/character-selection/select-hero.png"
+  ],
+  "pilotAssetDirectories": [
+    "ui/character-selection/portraits",
+    "ui/character-selection/backgrounds"
+  ],
+  "pilotPlanetAssetDirectory": "ui/character-selection/planets",
+  "sharedVoltarisPlanetAsset": "ui/character-selection/planets/voltaris-globe.png",
+  "systemFonts": [
+    "Arial",
+    "Verdana"
+  ],
+  "redundantDataFileSuffixes": [
+    ".duplicate1"
+  ],
+  "profilePolicy": "Do not copy Profile from the source. Runtime profile files are per-sandbox outputs and are checked only after a save flow."
+}

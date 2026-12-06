@@ -34,32 +34,37 @@ Only pilots with matching vehicle GLB references are included.
 
 ## rox-z7
 - Asset: `References/vehicles/rox_z7_car.glb`
-- Author: Riffshot Racing project owner (Tripo-assisted model)
-- Source: project reference; the owner authorized publication in this repository.
+- Author: unknown
+- License: unknown
+- Source: local project reference; distribution rights unverified
 - Converted vertices: 74143; triangles: 96985; primitives: 1; embedded images: 3
 
 ## vyra-noctis
 - Asset: `References/vehicles/vyra_noctis_car.glb`
-- Author: Riffshot Racing project owner (Tripo-assisted model)
-- Source: project reference; the owner authorized publication in this repository.
+- Author: unknown
+- License: unknown
+- Source: local project reference; distribution rights unverified
 - Converted vertices: 74879; triangles: 96988; primitives: 1; embedded images: 3
 
 ## dagger-raven
 - Asset: `References/vehicles/dagger_raven_car.glb`
-- Author: Riffshot Racing project owner (Tripo-assisted model)
-- Source: project reference; the owner authorized publication in this repository.
+- Author: unknown
+- License: unknown
+- Source: local project reference; distribution rights unverified
 - Converted vertices: 79122; triangles: 95519; primitives: 1; embedded images: 3
 
 ## cyber-dragon
 - Asset: `References/vehicles/cyber_dragon_car.glb`
-- Author: Riffshot Racing project owner (Tripo-assisted model)
-- Source: project reference; the owner authorized publication in this repository.
+- Author: unknown
+- License: unknown
+- Source: local project reference; distribution rights unverified
 - Converted vertices: 75476; triangles: 96994; primitives: 1; embedded images: 3
 
 ## drax-mare
 - Asset: `References/vehicles/drek_mare_car.glb` (mapped to catalog ID `drax-mare`)
-- Author: Riffshot Racing project owner (Tripo-assisted model)
-- Source: project reference; the owner authorized publication in this repository.
+- Author: unknown
+- License: unknown
+- Source: local project reference; distribution rights unverified
 - Converted vertices: 75837; triangles: 96902; primitives: 1; embedded images: 3
 
 ## Validation

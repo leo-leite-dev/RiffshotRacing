@@ -11,12 +11,6 @@ namespace r3d
 namespace graph
 {
 
-const unsigned RenderDriver::cMinResWidth = 1280;
-const unsigned RenderDriver::cMinResHeight = 720;
-//
-const unsigned RenderDriver::cMaxResWidth = 1920;
-const unsigned RenderDriver::cMaxResHeight = 1080;
-//
 const unsigned RenderDriver::cOptimalResWidth = 1366; //1280; //1600;
 const unsigned RenderDriver::cOptimalResHeight = 768; //720; //900;
 
