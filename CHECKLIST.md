@@ -62,12 +62,18 @@ QA Develop (06/12/2026): cópia de teste sem importação de perfil real, com bi
 ## Etapa 5/8 · Race Hub e ciclo de corrida
 
 **Objetivo:** fechar o primeiro percurso jogável completo numa mesma versão Windows.
-**Status:** implementação local; fluxo integrado sem aceite.
+**Status:** concluída por aceite do proprietário. A pendência da HUD (RIF-001) foi validada nas duas resoluções.
 - [x] Procedimento de validação isolada para o Race Hub documentado na worktree.
-- [ ] Validar entrada pós-loja, HUD superior/inferior, estados dos controles e valores reais.
-- [ ] Conciliar mudanças comuns de CarSelection/RaceHub em integração dedicada, sem substituir arquivos inteiros.
-- [ ] Testar menu → piloto → garagem → Race Hub → evento → corrida completa → resultado → retorno → reabertura.
-- [ ] Confirmar disponibilidade/bloqueio e recompensa/desbloqueio uma só vez, com perfil descartável.
+- [x] Validar entrada pós-loja, HUD superior/inferior, estados dos controles e valores reais.
+- [x] Conciliar mudanças comuns de CarSelection/RaceHub em integração dedicada, sem substituir arquivos inteiros.
+- [x] Testar menu → piloto → garagem → Race Hub → evento → corrida completa → resultado → retorno → reabertura.
+- [x] Confirmar disponibilidade/bloqueio e recompensa/desbloqueio uma só vez, com perfil descartável.
+
+QA da HUD (08/12/2026): o proprietário aprovou 1280 × 720. Em 1920 × 1080, o fluxo real Torneio novo → Axel Ryder → compra do Marauder → Race Hub mostrou piloto e carro corretos, saldo 2.000 (20.000 menos 18.000), divisão B, corrida 1 de 8, pontos 0 de 1.400 e atributos 6/40/62. O título e os valores ficaram dentro das molduras, sem sobreposição. O resultado usou a DLL 1F2E12CEBA9D559C776540BEB57AB0B8A96D0956959F3BA96FA7DC85CD6154F9; SHA-256 da captura de QA: 4d804ea523738b60356ea7a33c3e32ec22f44a3b183e8c10f9a959054b820070.
+
+O proprietário confirmou o aceite anterior do ciclo de corrida, pódio, recompensa e reabertura e encerrou a etapa com o reteste da HUD. Esses ensaios de ciclo não foram repetidos integralmente na build desta última captura.
+
+A entrega corrige somente a HUD superior da Divisão B e adia o início da corrida offline até o fim do processamento do clique. Não leva mudanças experimentais de física, assets do Axel nem ferramentas de performance.
 
 ## Etapa 6/8 · Campanha e qualidade visual
 
@@ -96,3 +102,7 @@ Ver [auditoria de viabilidade web](docs/viabilidade-web.md). Próximo gate: prov
 - [x] Inventariar renderer, física, áudio, input, arquivos, saves, rede e dependências.
 - [x] Propor arquitetura e critérios de equivalência; aprovar antes de criar uma prova isolada.
 - [ ] Validar uma corrida de verdade no navegador antes de propor substituir a referência Windows.
+
+## Bugs
+
+- [x] RIF-001: Race Hub em 1280×720: os valores de dinheiro, corrida e pontuação necessária encostam ou sobrepõem os rótulos na HUD superior. Repro: Torneio > comprar Marauder > Race Hub. Aceite: legível em 1280×720 e 1920×1080, sem mudar molduras, valores reais, economia ou navegação.
