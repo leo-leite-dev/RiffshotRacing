@@ -6951,7 +6951,7 @@ void RaceMainFrame::OnAdjustLayout(const D3DXVECTOR2& vpSize)
 	_labels[mlWeapons]->SetText(hasPlayerName
 		? std::string("PILOTO: ") + playerName : "");
 	const HudRect topLabelRects[cLabelEnd] = {
-		{482,195,590,120}, {0,0,0,0}, {1518,118,1035,105},
+		{482,195,590,120}, {0,0,0,0}, {1490,134,1090,76},
 		{482,327,590,82}, {3033,195,620,120}, {0,0,0,0},
 		{0,0,0,0}, {0,0,0,0}
 	};
@@ -6966,25 +6966,27 @@ void RaceMainFrame::OnAdjustLayout(const D3DXVECTOR2& vpSize)
 			topLabelRects[i].y + topLabelRects[i].height / 2.0f));
 	}
 	_labels[mlPlayer]->SetFont(menu()->GetFont(titleFont));
-	_labels[mlTournamet]->SetFont(menu()->GetFont(titleFont));
+	_labels[mlTournamet]->SetFont(menu()->GetFont(vpSize.x < 1200.0f ? "RaceHubChampionValueHD" : (vpSize.x < 1680.0f ? "VerySmallThink" : "RaceHubChampionTextFHD")));
 	_labels[mlBoss]->SetFont(menu()->GetFont(titleFont));
 	_labels[mlWeapons]->SetFont(menu()->GetFont(detailFont));
 	_bossPilotLabel->SetFont(menu()->GetFont(detailFont));
 	const HudRect championLabelRects[6] = {
 		{1500,245,340,68}, {1500,320,340,68}, {1500,395,340,68},
-		{2155,245,415,68}, {2155,320,375,68}, {2155,395,375,68}
+		{2120,245,415,68}, {2120,320,390,68}, {2120,395,390,68}
 	};
 	const HudRect championValueRects[6] = {
-		{1770,245,225,68}, {1770,320,225,68}, {1770,395,225,68},
-		{2460,245,220,68}, {2460,320,220,68}, {2460,395,220,68}
+		{1855,245,176,68}, {1855,320,176,68}, {1855,395,176,68},
+		{2542,245,168,68}, {2542,320,168,68}, {2542,395,168,68}
 	};
 	const HudPoint championIconPoints[3] = {
 		{1438,279}, {1438,354}, {1438,429}
 	};
 	for (int i = 0; i < 6; ++i)
 	{
-		_championLabels[i]->SetFont(menu()->GetFont(detailFont));
-		_championValues[i]->SetFont(menu()->GetFont(detailFont));
+		_championLabels[i]->SetFont(menu()->GetFont(vpSize.x < 1200.0f ? "RaceHubChampionTextLow" : (vpSize.x < 1680.0f ? "VerySmallThink" : "RaceHubChampionTextFHD")));
+		// Keep right-aligned values away from the divider and the frame edge.
+		_championValues[i]->SetFont(menu()->GetFont(
+			vpSize.x < 1200.0f ? "RaceHubChampionValueLow" : (vpSize.x < 1680.0f ? "RaceHubChampionValueHD" : "RaceHubChampionTextFHD")));
 		_championLabels[i]->SetSize(topHudSize(championLabelRects[i].width,
 			championLabelRects[i].height));
 		_championLabels[i]->SetPos(topHudPoint(
@@ -7309,7 +7311,7 @@ bool RaceMainFrame::OnClick(gui::Widget* sender, const gui::MouseClick& mClick)
 				RaceRady(!net()->player()->IsRaceReady());
 		}
 		else
-			menu()->StartRace();
+			_raceMenu->QueueOfflineRaceStart();
 
 		return true;
 	}
@@ -7679,6 +7681,16 @@ void RaceMenu::UpdateStats(Garage::Car* car, Player* player, gui::ProgressBar* a
 
 void RaceMenu::OnProgress(float deltaTime)
 {
+	// Do not tear down the Race Hub while the click is still being dispatched.
+	if (_offlineRaceStartPending)
+	{
+		_offlineRaceStartPending = false;
+		if (_state == msMain && _mainFrame->visible() && !_menu->IsNetGame())
+		{
+			_menu->StartRace();
+			return;
+		}
+	}
 	if (_mainFrame->visible())
 		_mainFrame->UpdateBottomMenuVisuals();
 	if (_carFrame->visible())

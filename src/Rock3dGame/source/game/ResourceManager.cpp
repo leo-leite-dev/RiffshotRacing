@@ -2867,6 +2867,11 @@ void ResourceManager::LoadGUI()
 	LoadFont("ShopPerformanceValueCompact", 19, FW_BOLD, true, "Arial Black");
 	LoadFont("RaceHubStatValue", 28, FW_BOLD, true, "Arial Black");
 	LoadFont("RaceHubStatValueCompact", 19, FW_BOLD, true, "Arial Black");
+	LoadFont("RaceHubChampionValueHD", 16, 0, false, "Verdana");
+	LoadFont("RaceHubChampionValueLow", 12, 0, false, "Verdana");
+	LoadFont("RaceHubChampionTextLow", 13, 0, false, "Verdana");
+	LoadFont("RaceHubChampionTextFHD", 22, 0, false, "Verdana");
+	LoadFont("RaceHubChampionTitleFHD", 27, 0, false, "Verdana");
 	//
 	LoadFont("Item", 32, 0, false, "Verdana");
 	//14
