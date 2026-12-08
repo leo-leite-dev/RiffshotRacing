@@ -26,13 +26,20 @@ Evidência (Infinity, 05/12/2026, Performance): executável e DLLs da worktree c
 ## Etapa 3/8 · Menu e pilotos
 
 **Objetivo:** concluir navegação do menu à escolha de piloto sem mudar gameplay.
-**Status:** menu aprovado visualmente na rodada histórica; seleção implementada, regressão aberta.
+**Status:** QA funcional aprovado na Performance Windows em 05/12/2026. O planeta de Rox Z-7 fica no trabalho de assets, fora deste fechamento.
 - [x] Visual do menu principal aprovado na rodada de 28/11.
 - [x] Catálogo inicial de nove pilotos integrado à main (`98dfdbcb`).
 - [x] Prévias 3D e interface de habilidades adicionadas à main (`dd31f964`).
-- [ ] Testar Opções, Créditos, Saída, Voltar, teclado e foco no candidato Windows.
-- [ ] Conferir os nove pilotos, Confirmar/Voltar e persistência/migração da seleção; manter bônus informativos.
-- [ ] Validar ou separar as origens e assets ainda pendentes, incluindo o planeta do Rox Z-7.
+- [x] Testar Opções, Créditos, Saída, Voltar, teclado e foco no candidato Windows.
+Evidência parcial (Infinity, 05/12/2026, Performance, etapa 3): Opções abriu; Voltar retornou ao menu; Autores/Créditos abriu e Esc retornou; Sair encerrou normalmente (Exit no log). Foco do PID verificado antes de cada entrada. Setas e Enter também abriram Opções sem cursor sobre o menu. Não cobre todas as telas pelo teclado.
+- [x] Conferir os nove pilotos, Confirmar/Voltar e persistência/migração da seleção; manter bônus informativos.
+Montagem de QA com os nove pilotos: todos exibiram nome, retrato e planeta, incluindo Rox Z-7; nesta build a plataforma 3D ficou vazia. Ainda pendem cobertura de Confirmar/Voltar, comprovante de seleção escolhida após reabrir e migração com perfil antigo.
+Performance com base 48a5a8e0 (05/12/2026): Axel Ryder e Neon Kira exibiram as previas 3D. Confirmar a Neon Kira, comprar o Marauder na partida de QA e voltar ao menu gravou gamerId=7; depois de fechar normalmente e reabrir, Torneio > Continuar mostrou Neon Kira, Marauder e saldo 2.000 no Race Hub. Ainda faltam a revisao das demais previas na build atual, Voltar na selecao e a migracao de perfil antigo.
+Complemento na Performance: setas e Enter abriram Autores; Esc voltou ao menu. Enter sem foco no botao Voltar nao saiu dos creditos. Save de QA com ID legado 0 no formato do jogo abriu como Axel Ryder no Race Hub, com Marauder e saldo 2.000; o arquivo legado nao foi regravado. A continuidade voltou a apontar para a Kira, cujo save permaneceu identico.
+Performance: Esc na selecao de pilotos voltou ao menu sem confirmar. Capturas da build atual mostram as previas de Axel, Neon Kira, Brok Thorn, Rox Z-7, Vyra, Dagger, Cyber Dragon e Drax. A previa do Leonard Lyon foi verificada na Performance: carro 3D e planeta visiveis. Com isso, os nove pilotos tiveram o veiculo conferido na build atual. O veiculo do Rox apareceu; Leonardo confirmou que o planeta dele ainda nao foi colocado.
+Reteste pelo teclado (05/12/2026, 17h57 BRT): Leonard > Rox com seta direita > Leonard com seta esquerda funcionou. Esc logo depois da volta nao retornou ao menu nesse teste; o processo da Performance encerrou e o Windows registrou evento 1000, excecao 0xc0000005. Esc ja havia voltado ao menu em outra rodada. Causa ainda nao isolada. Hash do save da Kira permaneceu igual.
+- [x] Separar o planeta de Rox Z-7 como conteudo pendente (integracao futura do asset), sem tratar como defeito de navegacao.
+Reteste com a correcao local: Esc na previa parada de Axel e Esc apos Leonard > Rox > Leonard retornaram ao menu sem fechar o jogo. A Performance seguiu aberta e o save da Kira manteve o mesmo hash. O retorno da selecao passou a ocorrer no quadro seguinte, fora do processamento da tecla. A correção incluída nesta entrega é somente o retorno adiado de GamersFrame, sem mudanças na garagem, no Race Hub ou no gameplay.
 
 ## Etapa 4/8 · Car Selection e Axel
 

@@ -4252,7 +4252,7 @@ GamersFrame::GamersFrame(Menu* menu, RaceMenu* raceMenu, gui::Widget* parent):
 	_selectHeroSequenceIndex(0), _selectHeroAnimationElapsedMs(0.0f),
 	_pilotSkillGlowFrame(cPilotSkillGlowFrameCount), _pilotSkillGlowElapsedMs(0.0f),
 	_pilotSkillInfoPulseElapsedMs(0.0f),
-	_confirmPending(false), _confirmElapsed(0.0f), _confirmGamerId(-1),
+	_exitPending(false), _confirmPending(false), _confirmElapsed(0.0f), _confirmGamerId(-1),
 	_backgroundFill(NULL), _background(NULL), _portraitFrame(NULL), _pilotSkillIcon(NULL), _pilotSkillGlow(NULL), _pilotSkillInfoIcon(NULL),
 	_pilotSkillCardBackground(NULL), _pilotSkillVideoPlane(NULL),
 	_pilotSkillCardTitle(NULL), _pilotSkillCardDescriptionLabel(NULL), _pilotSkillCardDescription(NULL),
@@ -4602,6 +4602,7 @@ void GamersFrame::LayoutPilotVehicleViewport()
 
 void GamersFrame::OnShow(bool value)
 {
+	_exitPending = false;
 	if (value)
 	{
 		_confirmPending = false;
@@ -4753,7 +4754,7 @@ void GamersFrame::LayoutPilotNameplate()
 
 bool GamersFrame::OnClick(gui::Widget* sender, const gui::MouseClick& mClick)
 {
-	if (_confirmPending)
+	if (_confirmPending || _exitPending)
 		return true;
 	if (sender == _pilotSkillIcon || sender == _pilotSkillInfoIcon)
 	{
@@ -4786,7 +4787,8 @@ bool GamersFrame::OnClick(gui::Widget* sender, const gui::MouseClick& mClick)
 	}
 	if (sender == _backButton)
 	{
-		menu()->ExitMatch();
+		// Exit after the input dispatcher finishes releasing deferred widgets.
+		_exitPending = true;
 		return true;
 	}
 
@@ -5334,6 +5336,12 @@ void GamersFrame::OnProgress(float deltaTime)
 {
 	if (!visible())
 		return;
+	if (_exitPending)
+	{
+		_exitPending = false;
+		menu()->ExitMatch();
+		return;
+	}
 	UpdateSelectHeroAnimation(deltaTime * 1000.0f);
 	UpdatePilotSkillGlow(deltaTime * 1000.0f);
 	UpdatePilotSkillInfoPulse(deltaTime * 1000.0f);
