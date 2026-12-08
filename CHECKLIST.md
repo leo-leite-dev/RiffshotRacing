@@ -44,14 +44,19 @@ Reteste com a correcao local: Esc na previa parada de Axel e Esc apos Leonard > 
 ## Etapa 4/8 · Car Selection e Axel
 
 **Objetivo:** garagem/loja fiel à referência e Axel visualmente correto em pista.
-**Status:** HUD aprovada e publicada na main; validação do Axel em pista ainda aberta.
+**Status:** Etapa concluída por decisão do Leonardo em 06/12/2026. O último item foi encerrado por aceite manual, não por validação completa automatizada em pista.
 - [x] Loja e pacote inicial do Axel integrados à main (`823490ac`).
 - [x] Topo e rodapé da HUD bordô aprovados na rodada registrada.
 - [x] HUD aprovada publicada na main (25875215); build passou. O aceite visual foi pelo Conectar, não por nova abertura da main.
 - [x] Giro das rodas observado na variante de teste; apoio dos pneus aprovado na garagem.
-- [ ] Laterais até a borda, sem esticar arte nem adicionar fundo preto; conferir dados nos encaixes.
-- [ ] Testar compra, saldo insuficiente, equipar, trocar cor, voltar e reabrir perfil descartável.
-- [ ] Confirmar Axel escolhido na pista, giro e esterço, folga/apoio, para-lamas nas duas diagonais e pouso.
+- [x] Laterais até a borda, sem esticar arte nem adicionar fundo preto; conferir dados nos encaixes.
+QA Performance (05/12/2026): HUD conferida em 1280 x 720 e 1920 x 1080 na copia descartavel. Molduras nas extremidades, garagem visivel e preco, saldo e atributos nos encaixes. QHD ainda nao foi conferido nesta rodada.
+- [x] Testar compra, saldo insuficiente, equipar, trocar cor, voltar e reabrir perfil descartável.
+QA da loja (05/12/2026): compra e equipamento do Marauder por 18.000, de um saldo de 20.000. A tentativa de comprar o Dirtdevil por 20.000 com saldo de 2.000 foi recusada. A cor azul apareceu no Race Hub; jogador, cor e saldo foram preservados ao fechar e reabrir pelo Torneio > Continuar. Nove arquivos de saves/configuracao reais mantiveram os mesmos hashes.
+- [x] Confirmar Axel escolhido na pista, giro e esterço, folga/apoio, para-lamas nas duas diagonais e pouso.
+QA do Axel (05/12/2026): compra gratuita e equipamento confirmados; o Axel entrou na largada a 1920 x 1080, mas as quatro rodas ficaram invisiveis, tambem observadas ausentes nas duas diagonais da loja. As quatro malhas V2 ja estavam presentes e iguais ao runtime Performance; o banco carregado ainda referenciava o arquivo legado de 138 bytes nos quatro encaixes. Giro, estercamento visual, apoio e pouso nao foram aprovados.
+Reteste isolado do Axel com as quatro malhas V2 (05/12/2026, 18h54 BRT): a troca das referencias das quatro rodas, sem alteracao da fisica, restaurou as rodas visiveis na garagem/Race Hub em 1920 x 1080. Ao iniciar a corrida, a copia descartavel fechou antes da largada; o evento 1000 do Windows confirmou a excecao 0xc0000005 no PID 300. A carga em pista, giro, esterco, apoio e pouso seguem sem aceite. Nenhuma referencia foi alterada na instalacao do usuario.
+QA Develop (06/12/2026): cópia de teste sem importação de perfil real, com binários da build aprovada (hashes conferidos), quatro referências das rodas V2 no db.xml e quatro cadastros de peças padrão no workshop.xml. Os verificadores confirmaram que não há ajustes restantes nesses oito vínculos e que nenhum outro registro foi alterado. O runtime abriu o menu e o atalho oficial chegou à Car Selection. A primeira fixture selecionou o Axel pela garagem nativa e chegou ao início do carregamento da pista, sem comprovar largada. O teste em pista não foi concluído nessa build; o encerramento da etapa foi uma decisão manual do proprietário, sem converter esse ensaio em aprovação técnica. A entrega preserva os modelos e a física já publicados em 25875215, sem as mudanças experimentais posteriores.
 - [x] Pacote do Axel com quatro rodas na main. Altura e amortecimento experimentais ficaram limitados ao modo QA (25875215); o teste completo em pista permanece acima.
 
 ## Etapa 5/8 · Race Hub e ciclo de corrida
