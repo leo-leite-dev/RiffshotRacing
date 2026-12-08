@@ -12,14 +12,16 @@ Atualizado em 05/12/2026 com a auditoria da main em `dd31f964`, worktrees e regi
 ## Etapa 2/8 · V2 independente
 
 **Objetivo:** build Windows identificável e teste isolado.
-**Status:** aceita para avançar; isolamento completo ainda pendente.
+**Status:** concluída; descoberta dos caminhos e save isolado verificados no Windows.
 - [x] Build independente relatada e abertura do V2 confirmada pelo proprietário (28/11).
 - [x] Ferramentas de execução e captura multi-worktree na main (`acee3260`).
 - [x] Reproduzir a build limpa do candidato atual e guardar commit, preset, log e hash.
 
 Evidência (Normandy, 05/12/2026): candidato `dd31f964`, preset `msvc-x86-physx283-release`, build 136/136. SHA-256 do executável: `CD7DBA0CDC0F01FAFFC7F25991BAB3340375C490E1F51CDEAAA3E6F309B95FCC`. Log local: `build-direct-20261205.log`. Não comprova isolamento em execução.
 
-- [ ] Inventariar caminhos dos saves/configurações e provar isolamento em execução.
+- [x] Inventariar caminhos dos saves/configurações e provar isolamento em execução.
+
+Evidência (Infinity, 05/12/2026, Performance): executável e DLLs da worktree conferidos por SHA-256 com a cópia de QA existente. Chegou a game init menu e fechou normalmente. A cópia em teste registrou sua própria atividade; hashes de user.xml, dados/arquivos verificáveis em Profile e appLog.txt permaneceram iguais na main, no runtime original do Performance e no segundo sandbox (ausências também foram checadas). Configuração: user.xml no runtime; campanha: Profile/<nome>.xml no runtime. Campanha de QA iniciada, compra fictícia do Marauder por 18.000, saída pelo menu e save profile4.xml gerado. Após encerrar e iniciar um novo processo, Continuar restaurou o Marauder e o saldo de 2.000. SHA-256 do save: 90F35A44FB935A27DF4845D26DBE043EBE18B6F9F9B2AE8F67FC2CF431868934. Configurações e saves dos três runtimes protegidos permaneceram idênticos após fechar. Não é teste de corrida nem de desempenho.
 
 ## Etapa 3/8 · Menu e pilotos
 
