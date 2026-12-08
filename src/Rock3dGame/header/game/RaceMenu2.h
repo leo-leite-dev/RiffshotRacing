@@ -371,6 +371,7 @@ private:
 	unsigned _arrowSequenceIndex[cArrowEnd];
 	float _arrowAnimationElapsedMs[cArrowEnd];
 	D3DXVECTOR2 _arrowBaseSize[cArrowEnd];
+	bool _exitPending;
 	bool _confirmPending;
 	float _confirmElapsed;
 	int _confirmGamerId;
