@@ -274,6 +274,7 @@ public:
 	int GetCarCost(Car* car);
 	int GetCarSellCost(Player* player);
 	bool BuyCar(Player* player, Garage::Car* car);
+	void GrantRewardCar(Player* player, Car* reward);
 	void Reset();
 
 	//список всех машин

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "RockCar.h"
+#include "CampaignCarOwnership.h"
 #include "ControlManager.h"
 #include "Trace.h"
 #include "ResourceManager.h"
@@ -495,6 +496,7 @@ public:
 private:
 	Race* _race;
 	CarState _car;
+	CampaignCarOwnership _campaignCars;
 	float _carMaxSpeedBase;
 	float _carTireSpringBase;
 	float _timeRestoreCar;
@@ -577,6 +579,14 @@ public:
 	Map* GetMap();
 
 	const CarState& GetCar() const;
+	CampaignCarOwnership::Offer GetCampaignCarOffer(const MapObjRec& record) const
+	{
+		return _campaignCars.GetOffer(record.GetName(), _car.record == &record);
+	}
+	void RecordCarAcquired(const MapObjRec& record)
+	{
+		_campaignCars.Acquire(record.GetName());
+	}
 	void SetCar(MapObjRec* record);
 
 	//

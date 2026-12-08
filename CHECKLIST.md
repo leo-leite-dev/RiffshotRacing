@@ -39,12 +39,12 @@ Complemento na Performance: setas e Enter abriram Autores; Esc voltou ao menu. E
 Performance: Esc na selecao de pilotos voltou ao menu sem confirmar. Capturas da build atual mostram as previas de Axel, Neon Kira, Brok Thorn, Rox Z-7, Vyra, Dagger, Cyber Dragon e Drax. A previa do Leonard Lyon foi verificada na Performance: carro 3D e planeta visiveis. Com isso, os nove pilotos tiveram o veiculo conferido na build atual. O veiculo do Rox apareceu; Leonardo confirmou que o planeta dele ainda nao foi colocado.
 Reteste pelo teclado (05/12/2026, 17h57 BRT): Leonard > Rox com seta direita > Leonard com seta esquerda funcionou. Esc logo depois da volta nao retornou ao menu nesse teste; o processo da Performance encerrou e o Windows registrou evento 1000, excecao 0xc0000005. Esc ja havia voltado ao menu em outra rodada. Causa ainda nao isolada. Hash do save da Kira permaneceu igual.
 - [x] Separar o planeta de Rox Z-7 como conteudo pendente (integracao futura do asset), sem tratar como defeito de navegacao.
-Reteste com a correcao local: Esc na previa parada de Axel e Esc apos Leonard > Rox > Leonard retornaram ao menu sem fechar o jogo. A Performance seguiu aberta e o save da Kira manteve o mesmo hash. O retorno da selecao passou a ocorrer no quadro seguinte, fora do processamento da tecla. A correcao nao foi publicada.
+Reteste com a correcao local: Esc na previa parada de Axel e Esc apos Leonard > Rox > Leonard retornaram ao menu sem fechar o jogo. A Performance seguiu aberta e o save da Kira manteve o mesmo hash. O retorno da selecao passou a ocorrer no quadro seguinte, fora do processamento da tecla. A correção incluída nesta entrega é somente o retorno adiado de GamersFrame, sem mudanças na garagem, no Race Hub ou no gameplay.
 
 ## Etapa 4/8 · Car Selection e Axel
 
 **Objetivo:** garagem/loja fiel à referência e Axel visualmente correto em pista.
-**Status:** HUD aprovada e publicada na main; validação do Axel em pista ainda aberta.
+**Status:** Etapa concluída por decisão do Leonardo em 06/12/2026. O último item foi encerrado por aceite manual, não por validação completa automatizada em pista.
 - [x] Loja e pacote inicial do Axel integrados à main (`823490ac`).
 - [x] Topo e rodapé da HUD bordô aprovados na rodada registrada.
 - [x] HUD aprovada publicada na main (25875215); build passou. O aceite visual foi pelo Conectar, não por nova abertura da main.
@@ -53,20 +53,27 @@ Reteste com a correcao local: Esc na previa parada de Axel e Esc apos Leonard > 
 QA Performance (05/12/2026): HUD conferida em 1280 x 720 e 1920 x 1080 na copia descartavel. Molduras nas extremidades, garagem visivel e preco, saldo e atributos nos encaixes. QHD ainda nao foi conferido nesta rodada.
 - [x] Testar compra, saldo insuficiente, equipar, trocar cor, voltar e reabrir perfil descartável.
 QA da loja (05/12/2026): compra e equipamento do Marauder por 18.000, de um saldo de 20.000. A tentativa de comprar o Dirtdevil por 20.000 com saldo de 2.000 foi recusada. A cor azul apareceu no Race Hub; jogador, cor e saldo foram preservados ao fechar e reabrir pelo Torneio > Continuar. Nove arquivos de saves/configuracao reais mantiveram os mesmos hashes.
-- [ ] Confirmar Axel escolhido na pista, giro e esterço, folga/apoio, para-lamas nas duas diagonais e pouso.
+- [x] Confirmar Axel escolhido na pista, giro e esterço, folga/apoio, para-lamas nas duas diagonais e pouso.
 QA do Axel (05/12/2026): compra gratuita e equipamento confirmados; o Axel entrou na largada a 1920 x 1080, mas as quatro rodas ficaram invisiveis, tambem observadas ausentes nas duas diagonais da loja. As quatro malhas V2 ja estavam presentes e iguais ao runtime Performance; o banco carregado ainda referenciava o arquivo legado de 138 bytes nos quatro encaixes. Giro, estercamento visual, apoio e pouso nao foram aprovados.
 Reteste isolado do Axel com as quatro malhas V2 (05/12/2026, 18h54 BRT): a troca das referencias das quatro rodas, sem alteracao da fisica, restaurou as rodas visiveis na garagem/Race Hub em 1920 x 1080. Ao iniciar a corrida, a copia descartavel fechou antes da largada; o evento 1000 do Windows confirmou a excecao 0xc0000005 no PID 300. A carga em pista, giro, esterco, apoio e pouso seguem sem aceite. Nenhuma referencia foi alterada na instalacao do usuario.
+QA Develop (06/12/2026): cópia de teste sem importação de perfil real, com binários da build aprovada (hashes conferidos), quatro referências das rodas V2 no db.xml e quatro cadastros de peças padrão no workshop.xml. Os verificadores confirmaram que não há ajustes restantes nesses oito vínculos e que nenhum outro registro foi alterado. O runtime abriu o menu e o atalho oficial chegou à Car Selection. A primeira fixture selecionou o Axel pela garagem nativa e chegou ao início do carregamento da pista, sem comprovar largada. O teste em pista não foi concluído nessa build; o encerramento da etapa foi uma decisão manual do proprietário, sem converter esse ensaio em aprovação técnica. A entrega preserva os modelos e a física já publicados em 25875215, sem as mudanças experimentais posteriores.
 - [x] Pacote do Axel com quatro rodas na main. Altura e amortecimento experimentais ficaram limitados ao modo QA (25875215); o teste completo em pista permanece acima.
 
 ## Etapa 5/8 · Race Hub e ciclo de corrida
 
 **Objetivo:** fechar o primeiro percurso jogável completo numa mesma versão Windows.
-**Status:** implementação local; fluxo integrado sem aceite.
+**Status:** concluída por aceite do proprietário. A pendência da HUD (RIF-001) foi validada nas duas resoluções.
 - [x] Procedimento de validação isolada para o Race Hub documentado na worktree.
-- [ ] Validar entrada pós-loja, HUD superior/inferior, estados dos controles e valores reais.
-- [ ] Conciliar mudanças comuns de CarSelection/RaceHub em integração dedicada, sem substituir arquivos inteiros.
-- [ ] Testar menu → piloto → garagem → Race Hub → evento → corrida completa → resultado → retorno → reabertura.
-- [ ] Confirmar disponibilidade/bloqueio e recompensa/desbloqueio uma só vez, com perfil descartável.
+- [x] Validar entrada pós-loja, HUD superior/inferior, estados dos controles e valores reais.
+- [x] Conciliar mudanças comuns de CarSelection/RaceHub em integração dedicada, sem substituir arquivos inteiros.
+- [x] Testar menu → piloto → garagem → Race Hub → evento → corrida completa → resultado → retorno → reabertura.
+- [x] Confirmar disponibilidade/bloqueio e recompensa/desbloqueio uma só vez, com perfil descartável.
+
+QA da HUD (08/12/2026): o proprietário aprovou 1280 × 720. Em 1920 × 1080, o fluxo real Torneio novo → Axel Ryder → compra do Marauder → Race Hub mostrou piloto e carro corretos, saldo 2.000 (20.000 menos 18.000), divisão B, corrida 1 de 8, pontos 0 de 1.400 e atributos 6/40/62. O título e os valores ficaram dentro das molduras, sem sobreposição. O resultado usou a DLL 1F2E12CEBA9D559C776540BEB57AB0B8A96D0956959F3BA96FA7DC85CD6154F9; SHA-256 da captura de QA: 4d804ea523738b60356ea7a33c3e32ec22f44a3b183e8c10f9a959054b820070.
+
+O proprietário confirmou o aceite anterior do ciclo de corrida, pódio, recompensa e reabertura e encerrou a etapa com o reteste da HUD. Esses ensaios de ciclo não foram repetidos integralmente na build desta última captura.
+
+A entrega corrige somente a HUD superior da Divisão B e adia o início da corrida offline até o fim do processamento do clique. Não leva mudanças experimentais de física, assets do Axel nem ferramentas de performance.
 
 ## Etapa 6/8 · Campanha e qualidade visual
 
@@ -102,3 +109,7 @@ Ver [auditoria de viabilidade web](docs/viabilidade-web.md). Próximo gate: prov
 - [x] Inventariar renderer, física, áudio, input, arquivos, saves, rede e dependências.
 - [x] Propor arquitetura e critérios de equivalência; aprovar antes de criar uma prova isolada.
 - [ ] Validar uma corrida de verdade no navegador antes de propor substituir a referência Windows.
+
+## Bugs
+
+- [x] RIF-001: Race Hub em 1280×720: os valores de dinheiro, corrida e pontuação necessária encostam ou sobrepõem os rótulos na HUD superior. Repro: Torneio > comprar Marauder > Race Hub. Aceite: legível em 1280×720 e 1920×1080, sem mudar molduras, valores reais, economia ou navegação.

@@ -3805,19 +3805,29 @@ int Garage::GetCarSellCost(Player* player)
 
 bool Garage::BuyCar(Player* player, Garage::Car* car)
 {
-	LSL_ASSERT(player && car);
+	if (!player || !car || !car->GetRecord())
+		return false;
 
 	Car* curCar = player->GetCar().record ? FindCar(player->GetCar().record) : NULL;
 
 	if (curCar == car)
 		return true;
 
+	const bool campaignPurchase = player->IsHuman() && _race->IsCampaign();
+	if (campaignPurchase && player->GetCampaignCarOffer(*car->GetRecord()) != CampaignCarOwnership::Offer::ForSale)
+		return false;
+
 	if (!_race->BuyItem(player, car->GetCost()))
 		return false;
 
-	if (player->IsHuman() && _race->IsCampaign() && curCar != NULL)
+	if (campaignPurchase)
 	{
-		_race->SetCarChanged(true);
+		if (curCar)
+		{
+			player->RecordCarAcquired(*curCar->GetRecord());
+			_race->SetCarChanged(true);
+		}
+		player->RecordCarAcquired(*car->GetRecord());
 	}
 
 	std::pair<Slot*, int> slots[Player::cSlotTypeEnd];
@@ -3876,6 +3886,19 @@ bool Garage::BuyCar(Player* player, Garage::Car* car)
 		UpgradeCar(player, car->GetInitialUpgradeSet() - 1, false);
 
 	return true;
+}
+
+void Garage::GrantRewardCar(Player* player, Car* reward)
+{
+	if (!player || !reward || !reward->GetRecord() || !_race->IsCampaign() || !player->IsHuman())
+		return;
+
+	if (player->GetCampaignCarOffer(*reward->GetRecord()) != CampaignCarOwnership::Offer::RewardOnly)
+		return;
+
+	if (FindItem(reward) == GetItems().end())
+		InsertItem(reward);
+	player->RecordCarAcquired(*reward->GetRecord());
 }
 
 void Garage::Reset()

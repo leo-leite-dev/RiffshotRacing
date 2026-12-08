@@ -146,6 +146,7 @@ private:
 	gui::Label* _balanceValue;
 	gui::PlaneFon* _priceIcon;
 	gui::Label* _priceText;
+	gui::PlaneFon* _priceStrike;
 	gui::Label* _priceUnavailable;
 	bool _shopMoneyLayoutPending = false;
 	float _hudLayoutScale;
@@ -193,6 +194,7 @@ private:
 	void StartColorSelectionAnimation(ColorSelectorVisual& visual);
 	void StartColorArrowAnimation(ColorSelectorArrowVisual& visual);
 	void SelectColor(const D3DXCOLOR& value);
+	CampaignCarOwnership::Offer SelectedOffer();
 	void UpdateShopPriceText();
 	void UpdateShopBalance();
 	void UpdatePerformanceStats();

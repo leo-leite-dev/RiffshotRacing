@@ -1337,6 +1337,11 @@ GarageFrame::GarageFrame(Menu* menu, RaceMenu* raceMenu, gui::Widget* parent): M
 	_priceUnavailable->SetVisible(false);
 	_priceText = menu->CreateLabel("", _hudFrame, "ShopPrice", NullVec2, gui::Text::haCenter, gui::Text::vaCenter, D3DXCOLOR(0xffffd84d));
 	_priceText->SetVisible(false);
+	_priceStrike = menu->CreatePlane(_hudFrame, NULL, std::string(), false,
+		IdentityVec2, gui::Material::bmTransparency);
+	_priceStrike->GetMaterial().SetColor(D3DXCOLOR(0xffff4444));
+	_priceStrike->SetEnabled(false);
+	_priceStrike->SetVisible(false);
 	_priceIcon = menu->CreatePlane(_hudFrame, NULL,
 		"GUI\\RiffshotShop\\Top\\real_currency.png", false,
 		IdentityVec2, gui::Material::bmTransparency);
@@ -1483,7 +1488,10 @@ void GarageFrame::UpdateCarList(gui::Grid* grid)
 
 	for (Garage::Cars::const_iterator iter = garage().GetCars().begin(); iter != garage().GetCars().end(); ++iter)
 	{
-		const bool isAxel = (*iter)->GetRecord()->GetName() == "axel";
+		MapObjRec* record = (*iter)->GetRecord();
+		if (!record)
+			continue;
+		const bool isAxel = record->GetName() == "axel";
 		bool isSecret = true;
 		for (Tournament::Planets::const_iterator iterPlanet = tournament().GetPlanets().begin(); iterPlanet != tournament().GetPlanets().end(); ++iterPlanet)
 			if ((*iterPlanet)->FindCar(*iter) != (*iterPlanet)->GetCars().end())
@@ -1492,13 +1500,17 @@ void GarageFrame::UpdateCarList(gui::Grid* grid)
 				break;
 			}
 
-		if (menu()->IsCampaign() && isSecret && !isAxel)
+		const auto offer = menu()->IsCampaign() ? player()->GetCampaignCarOffer(*record)
+			: CampaignCarOwnership::Offer::ForSale;
+		if (menu()->IsCampaign() && isSecret && !isAxel && offer == CampaignCarOwnership::Offer::ForSale)
 			continue;
 
 		bool hasItem = garage().FindItem(*iter) != garage().GetItems().end();
-		bool checkAch = achievment().CheckMapObj((*iter)->GetRecord());
+		bool checkAch = achievment().CheckMapObj(record);
 
-		if (isAxel)
+		if (offer == CampaignCarOwnership::Offer::RewardOnly)
+			lockCars.push_back(*iter);
+		else if (isAxel || offer == CampaignCarOwnership::Offer::Owned)
 			avCars.push_back(*iter);
 		else if (isSecret && checkAch)
 			secretCars.push_back(*iter);
@@ -2311,11 +2323,24 @@ void GarageFrame::UpdateShopBalance()
 		_priceIcon->SetSize(D3DXVECTOR2(footerIcon, footerIcon * (45.0f / 52.0f)));
 		_priceText->SetPos(spritePos(priceLeft + (footerIcon + footGap + priceTextWidth * 0.5f) / scale, priceY));
 		_priceText->SetSize(D3DXVECTOR2(priceTextWidth, priceAmountHeight));
+		_priceStrike->SetPos(_priceText->GetPos());
+		_priceStrike->SetSize(D3DXVECTOR2(priceTextWidth - glyphPad, std::max(1.0f, 3.0f * scale)));
 	}
+}
+
+CampaignCarOwnership::Offer GarageFrame::SelectedOffer()
+{
+	if (!car() || !car()->GetRecord() || _carData.locked)
+		return CampaignCarOwnership::Offer::Unavailable;
+	return menu()->IsCampaign() ? player()->GetCampaignCarOffer(*car()->GetRecord())
+		: CampaignCarOwnership::Offer::ForSale;
 }
 
 void GarageFrame::UpdateShopPriceText()
 {
+	const auto offer = SelectedOffer();
+	_priceStrike->SetVisible(offer == CampaignCarOwnership::Offer::Owned);
+	menu()->SetButtonEnabled(_menuItems[miBuy], offer == CampaignCarOwnership::Offer::ForSale);
 	if (!car())
 		return;
 
@@ -2431,7 +2456,6 @@ void GarageFrame::OnInvalidate()
 	const bool canReturnToPilotSelection = _raceMenu->GetLastState() == RaceMenu::msGamers;
 	const bool canReturn = canReturnToPilotSelection || player()->GetCar().record != NULL;
 	menu()->SetButtonEnabled(_menuItems[miExit], canReturn);
-	menu()->SetButtonEnabled(_menuItems[miBuy], !_carData.locked);
 	RefreshColorList();
 	UpdateShopBalance();
 }
@@ -2498,6 +2522,8 @@ bool GarageFrame::OnClick(gui::Widget* sender, const gui::MouseClick& mClick)
 
 	if (sender == _menuItems[miBuy])
 	{
+		if (SelectedOffer() != CampaignCarOwnership::Offer::ForSale)
+			return true;
 		if (player()->GetCar().record != car()->GetRecord())
 		{
 			std::string message = GetString(svBuyCar);
@@ -2557,7 +2583,7 @@ bool GarageFrame::OnClick(gui::Widget* sender, const gui::MouseClick& mClick)
 
 	if (sender == menu()->GetAcceptSender())
 	{
-		if (menu()->GetAcceptResultYes())
+		if (menu()->GetAcceptResultYes() && SelectedOffer() == CampaignCarOwnership::Offer::ForSale)
 		{	
 			if (menu()->BuyCar(car()))
 				_raceMenu->SetState(RaceMenu::msMain);
@@ -6974,7 +7000,7 @@ void RaceMainFrame::OnAdjustLayout(const D3DXVECTOR2& vpSize)
 	_labels[mlWeapons]->SetText(hasPlayerName
 		? std::string("PILOTO: ") + playerName : "");
 	const HudRect topLabelRects[cLabelEnd] = {
-		{482,195,590,120}, {0,0,0,0}, {1518,118,1035,105},
+		{482,195,590,120}, {0,0,0,0}, {1490,134,1090,76},
 		{482,327,590,82}, {3033,195,620,120}, {0,0,0,0},
 		{0,0,0,0}, {0,0,0,0}
 	};
@@ -6989,25 +7015,27 @@ void RaceMainFrame::OnAdjustLayout(const D3DXVECTOR2& vpSize)
 			topLabelRects[i].y + topLabelRects[i].height / 2.0f));
 	}
 	_labels[mlPlayer]->SetFont(menu()->GetFont(titleFont));
-	_labels[mlTournamet]->SetFont(menu()->GetFont(titleFont));
+	_labels[mlTournamet]->SetFont(menu()->GetFont(vpSize.x < 1200.0f ? "RaceHubChampionValueHD" : (vpSize.x < 1680.0f ? "VerySmallThink" : "RaceHubChampionTextFHD")));
 	_labels[mlBoss]->SetFont(menu()->GetFont(titleFont));
 	_labels[mlWeapons]->SetFont(menu()->GetFont(detailFont));
 	_bossPilotLabel->SetFont(menu()->GetFont(detailFont));
 	const HudRect championLabelRects[6] = {
 		{1500,245,340,68}, {1500,320,340,68}, {1500,395,340,68},
-		{2155,245,415,68}, {2155,320,375,68}, {2155,395,375,68}
+		{2120,245,415,68}, {2120,320,390,68}, {2120,395,390,68}
 	};
 	const HudRect championValueRects[6] = {
-		{1770,245,225,68}, {1770,320,225,68}, {1770,395,225,68},
-		{2460,245,220,68}, {2460,320,220,68}, {2460,395,220,68}
+		{1855,245,176,68}, {1855,320,176,68}, {1855,395,176,68},
+		{2542,245,168,68}, {2542,320,168,68}, {2542,395,168,68}
 	};
 	const HudPoint championIconPoints[3] = {
 		{1438,279}, {1438,354}, {1438,429}
 	};
 	for (int i = 0; i < 6; ++i)
 	{
-		_championLabels[i]->SetFont(menu()->GetFont(detailFont));
-		_championValues[i]->SetFont(menu()->GetFont(detailFont));
+		_championLabels[i]->SetFont(menu()->GetFont(vpSize.x < 1200.0f ? "RaceHubChampionTextLow" : (vpSize.x < 1680.0f ? "VerySmallThink" : "RaceHubChampionTextFHD")));
+		// Keep right-aligned values away from the divider and the frame edge.
+		_championValues[i]->SetFont(menu()->GetFont(
+			vpSize.x < 1200.0f ? "RaceHubChampionValueLow" : (vpSize.x < 1680.0f ? "RaceHubChampionValueHD" : "RaceHubChampionTextFHD")));
 		_championLabels[i]->SetSize(topHudSize(championLabelRects[i].width,
 			championLabelRects[i].height));
 		_championLabels[i]->SetPos(topHudPoint(
