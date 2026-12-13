@@ -79,9 +79,6 @@ A entrega corrige somente a HUD superior da Divisão B e adia o início da corri
 
 **Objetivo:** ampliar o ciclo aprovado, preservando os sistemas nativos.
 **Status:** laboratório de assets parcial; campanha e regressão ainda abertas.
-- [x] Comparação do laboratório de veículos chegou a largada, aceleração, esterço e frenagem nas duas cópias. Sem prova de equivalência completa.
-- [ ] Validar casos de campanha e persistência, e completar comparação de comportamento com a baseline.
-- [ ] Revisar textos, acentos, nomes dos pilotos, unidades e os estados COMPRAR/EQUIPAR.
 - [ ] Inventariar procedência e créditos; deixar fora da distribuição assets sem direitos demonstrados.
 
 ### Abertura da campanha por piloto (planejamento)
@@ -90,6 +87,33 @@ A entrega corrige somente a HUD superior da Divisão B e adia o início da corri
 - [ ] Definir o critério da estreia que libera o carro exclusivo do piloto, com recompensa única e possibilidade de tentar de novo. Confirmar no save ao reabrir.
 - [ ] Provar o editor de mapas numa cópia de pista do Motor Rock para o planeta do Axel: reaproveitar modelos compatíveis, mudar o traçado e validar largada, colisões, voltas e adversários.
 - [ ] Só depois da prova, avaliar pista própria do zero e replicar a abertura para os demais pilotos.
+
+### Tarefas pendentes preservadas da Develop
+- [ ] Implementar a escolha do piloto e a exibição do carro exclusivo na seleção, sem disponibilizar esse carro para venda ou uso antes da vitória.
+- [ ] Implementar a compra de um veículo disponível com o saldo inicial e encaminhar a estreia para a pista do planeta natal do piloto, reaproveitando uma tela existente.
+- [ ] Exibir todos os planetas na tela Planetas (originais do jogo e natais dos pilotos jogáveis). Abrir com o planeta natal do piloto escolhido em primeiro e selecionado; antes da estreia, apenas ele fica desbloqueado. Exibir os demais com cadeado, sem permitir entrada. Validar com Axel e outro piloto; reutilizar a HUD e o catálogo existentes sem mudar física, rotas, prêmios ou regras depois da corrida.
+- [ ] Criar uma pista própria por planeta após a prova do Axel, com assets de procedência comprovada e sem modificar a física.
+- [ ] Implementar derrota sem prêmio nem perda do carro comprado; permitir voltar à mesma corrida e tentar novamente.
+- [ ] Implementar a vitória com desbloqueio do veículo exclusivo do piloto uma única vez, persistido no save.
+- [ ] Adicionar o botão provisório Garagem à esquerda e exibir somente os carros já adquiridos pelo jogador na campanha atual, incluindo carros comprados e prêmios persistidos.
+
+### Entregue em desenvolvimento — estreia do Axel na main
+
+- [x] Compra inicial e encaminhamento para a estreia do Axel reaproveitando o fluxo atual.
+- [x] Rota do Axel aponta para Voltaris quando o mapa existe, com Fundição como pista de teste.
+- [x] Resultado da estreia do Axel com derrota sem carro-prêmio e opção de revanche.
+- [x] Vitória do Axel com concessão única do carro exclusivo e leitura/gravação da posse no código da campanha.
+- [x] Integração do recorte do Axel na main, preservando a seleção, o carrossel, a HUD, os retratos e as artes atuais.
+
+**Situação:** implementado no código, sem aceite. A build do Conectar não foi substituída. As tarefas completas que abrangem outros pilotos, pistas ou validação continuam abertas.
+
+### QA / Testes
+
+- [x] Comparação do laboratório de veículos chegou a largada, aceleração, esterço e frenagem nas duas cópias. Sem prova de equivalência completa.
+- [ ] Validar casos de campanha e persistência, e completar comparação de comportamento com a baseline.
+- [ ] Revisar textos, acentos, nomes dos pilotos, unidades e os estados COMPRAR/EQUIPAR.
+- [ ] Verificar a conciliação da principal do Riffshot (Infinity): preservar a HUD aprovada e o trabalho local; separar RIF-002 e os trechos validados da estreia. Sem nova cópia, merge ou publicação nesta preparação.
+- [ ] Validar, na build da revisão integrada, compra, derrota ou abandono, revanche, concessão única do prêmio e reabertura do save de teste.
 
 ## Etapa 7/8 · Candidato Windows e performance
 
@@ -110,6 +134,24 @@ Ver [auditoria de viabilidade web](docs/viabilidade-web.md). Próximo gate: prov
 - [x] Propor arquitetura e critérios de equivalência; aprovar antes de criar uma prova isolada.
 - [ ] Validar uma corrida de verdade no navegador antes de propor substituir a referência Windows.
 
+### Prova técnica web já prevista
+- [ ] Preparar uma prova isolada de renderização, carregamento de assets, teclado e toque, sem substituir a versão Windows.
+
+## Etapa 9/10 · Porte web jogável
+**Dependência:** prova técnica e arquitetura da etapa 8 aprovadas.
+- [ ] Implementar uma candidata local que rode uma corrida completa no navegador, da seleção ao resultado.
+- [ ] Implementar teclado, toque, áudio e persistência de teste preservando física, IA e regras do Windows.
+- [ ] Entregar a candidata e seu identificador pro QA sem mudar o Conectar nem publicar.
+
+## Etapa 10/10 · QA Testes · Navegador e celular
+**Dependência:** candidata jogável entregue na etapa 9.
+- [ ] Validar a mesma candidata em corrida completa no navegador desktop com teclado e no navegador móvel com toque.
+- [ ] Verificar HUD, áudio, resultado, recarga e save descartável nos dois ambientes.
+- [ ] Medir FPS, tempo por quadro e memória nos alvos combinados e comparar as regras da corrida com Windows.
+- [ ] Registrar versão, aparelhos, navegadores, evidências e limitações. Regressão ou teste obrigatório pendente bloqueia o aceite.
+
 ## Bugs
 
 - [x] RIF-001: Race Hub em 1280×720: os valores de dinheiro, corrida e pontuação necessária encostam ou sobrepõem os rótulos na HUD superior. Repro: Torneio > comprar Marauder > Race Hub. Aceite: legível em 1280×720 e 1920×1080, sem mudar molduras, valores reais, economia ou navegação.
+- [ ] RIF-003: Ao sair normalmente pelo menu, a candidata C24BC32C/C68256E3 encerra com 0xC0000005 em Rock3dGame.dll. Evidência: 20261209-cadeado-axel-runtime-C24BC32C.md. Aceite: saída normal após abrir loja, em 720p e 1080p, sem erro ou evento de falha; perfil de QA reabre íntegro. Não alterar física, saves reais ou build em uso.
+- [ ] RIF-004: Depois de comprar o Marauder na estreia do Axel, Voltar em Voltaris reabre a mesma tela. Aceite: Voltar leva ao menu da campanha, exibe saldo de R$ 2.000 e permite salvar e sair sem correr. Reabrir o perfil descartável preserva o carro, o saldo e a estreia pendente. Evidência: 20261210-EB0D6AF1-qa-preco-e-retorno.md.

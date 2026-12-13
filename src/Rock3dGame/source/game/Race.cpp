@@ -3,9 +3,13 @@
 
 #include "game/Race.h"
 #include "game/PilotCatalog.h"
+#include "game/CampaignDebutRoutes.h"
 #include "lslSerialFileXML.h"
+#include "tinyxml.h"
 
 #include <filesystem>
+#include <fstream>
+#include <limits>
 #include <set>
 #include <system_error>
 
@@ -6315,7 +6319,7 @@ const Tournament::Planets& Tournament::GetGamers() const
 
 
 
-Race::Race(GameMode* game, const std::string& name): _game(game), _profile(0), _lastProfile(NULL), _lastNetProfile(NULL), _startRace(false), _goRace(false), _human(0), _aiSystem(0), _lastLeadPlace(0), _lastThirdPlace(0), _planetChampion(false), _passChampion(false), _carChanged(false), _minDifficulty(cDifficultyEnd), _tutorialStage(0), _springBorders(true), _enableMineBug(true)
+Race::Race(GameMode* game, const std::string& name): _game(game), _profile(0), _lastProfile(NULL), _lastNetProfile(NULL), _startRace(false), _goRace(false), _human(0), _aiSystem(0), _lastLeadPlace(0), _lastThirdPlace(0), _planetChampion(false), _passChampion(false), _carChanged(false), _minDifficulty(cDifficultyEnd), _tutorialStage(0), _springBorders(true), _enableMineBug(true), _axelDebutPending(false), _axelDebutCompleted(false), _axelDebutCashPaid(0), _axelDebutInProgress(false), _axelDebutOfficialFinish(false), _axelDebutLastAttempt(false), _axelDebutTrackSaved(false), _axelDebutOriginalTrackWorld(Environment::wtWorld1), _axelDebutOriginalTrackLaps(1)
 {
 	SetName(name);
 	SetOwner(game->GetWorld());
@@ -6592,8 +6596,169 @@ void Race::SnProfile::LoadTournament(lsl::SReader* reader)
 	}
 }
 
+static const CampaignDebutRoute* GetPilotDebutRoute(const PilotProfile* pilot)
+{
+	return pilot && !pilot->originId.empty() ? FindCampaignDebutRoute(pilot->id, pilot->originId) : nullptr;
+}
+
+static bool HasCampaignDebutTrackStructure(std::istream& stream)
+{
+	TiXmlDocument document;
+	stream >> document;
+	if (document.Error())
+		return false;
+
+	const auto* root = document.RootElement();
+	const auto* map = root && std::string_view(root->Value()) == "root" ? root->FirstChildElement("map") : nullptr;
+	const auto* track = map ? map->FirstChildElement("ctTrack") : nullptr;
+	const auto* items = track ? track->FirstChildElement("items") : nullptr;
+	const auto* firstItem = items ? items->FirstChildElement() : nullptr;
+	const auto* firstRecord = firstItem ? firstItem->FirstChildElement("record") : nullptr;
+	const auto* trace = map ? map->FirstChildElement("trace") : nullptr;
+	const auto* points = trace ? trace->FirstChildElement("points") : nullptr;
+	const auto* paths = trace ? trace->FirstChildElement("pathes") : nullptr;
+	const auto* firstPath = paths ? paths->FirstChildElement() : nullptr;
+	if (!firstRecord || !firstRecord->GetText() || !points || !firstPath)
+		return false;
+
+	std::set<std::string> ids;
+	const auto* firstPoint = points->FirstChildElement();
+	for (const auto* point = firstPoint; point; point = point->NextSiblingElement())
+	{
+		const auto* id = point->Attribute("id");
+		if (!id || !*id || !ids.insert(id).second || !point->FirstChildElement("pos") || !point->FirstChildElement("size"))
+			return false;
+	}
+	if (ids.size() < 3)
+		return false;
+
+	const auto* first = firstPath->FirstChildElement();
+	if (!first || !first->GetText() || std::string_view(first->GetText()) != firstPoint->Attribute("id"))
+		return false;
+	const TiXmlElement* last = nullptr;
+	std::size_t steps = 0;
+	for (auto* node = first; node; node = node->NextSiblingElement())
+	{
+		if (!node->GetText() || ids.count(node->GetText()) == 0)
+			return false;
+		last = node;
+		++steps;
+	}
+	return steps >= 4 && std::string_view(last->GetText()) == first->GetText();
+}
+
+static const CampaignDebutMap* FindAvailableCampaignDebutMap(const CampaignDebutRoute& route, bool validateStructure = false)
+{
+	auto* files = FileSystem::GetInstance();
+	return SelectCampaignDebutMap(route, [files, validateStructure](const char* name) {
+		if (!files->FileExists(name))
+			return false;
+		std::string relative(name);
+		std::replace(relative.begin(), relative.end(), '\\', '/');
+		const auto full = std::filesystem::path(files->appPath()) / relative;
+		std::error_code ec;
+		if (!std::filesystem::is_regular_file(full, ec) || ec)
+			return false;
+		const auto bytes = std::filesystem::file_size(full, ec);
+		if (ec || bytes == 0 || bytes > 16 * 1024 * 1024)
+			return false;
+		std::ifstream stream(full);
+		return stream.good() && (!validateStructure || HasCampaignDebutTrackStructure(stream));
+	});
+}
+
+int Race::GetCampaignDebutCashForPlace(int place) const
+{
+	const auto* route = FindCampaignDebutRoute(_campaignDebutPilotId);
+	return route && place >= 1 && place <= 3 ? route->prizes[place - 1] : 0;
+}
+
+static int LimitCreditToWalletRoom(int balance, int amount)
+{
+	if (amount <= 0)
+		return 0;
+
+	const int ceiling = (std::numeric_limits<int>::max)();
+	return balance > ceiling - amount ? ceiling - balance : amount;
+}
+
+// These five normal tracks have more boxes than their default prize permits.
+// Smaller individual boxes preserve the value of collecting each one.
+struct TrackCashBoxLimit
+{
+	const char* level;
+	int cashPerBox;
+};
+
+static constexpr TrackCashBoxLimit cTrackCashBoxLimits[] =
+{
+	{"Data\\Map\\World2\\map8.r3dMap", 1600},  // Patagonis: 6 boxes.
+	{"Data\\Map\\World2\\map16.r3dMap", 1600},
+	{"Data\\Map\\World5\\map1.r3dMap", 1600},  // NHO: 6 boxes.
+	{"Data\\Map\\World5\\map9.r3dMap", 1600},
+	{"Data\\Map\\World6\\map8.r3dMap", 1100},  // Planet X: 9 boxes.
+};
+
+bool Race::IsOfflineCampaignHuman(const Player& player) const
+{
+	return IsCampaign() && _profile && !_profile->netGame() && _human && &player == _human->GetPlayer();
+}
+
+bool Race::TryGetCampaignPickupCash(const Player& player, float rawValue, int& cash) const
+{
+	if (!IsOfflineCampaignHuman(player))
+		return false;
+
+	cash = 0;
+	if (player.GetFinished() || !(rawValue > 0.0f))
+		return true;
+
+	const auto* debut = _axelDebutInProgress ? FindCampaignDebutRoute(_campaignDebutPilotId) : nullptr;
+	const int firstPrize = debut ? debut->prizes[0] : _tournament->GetCurPlanet().GetPrice(1).money;
+	const int raceCap = debut ? (std::min)(debut->pickupCap, firstPrize) : firstPrize;
+	const int remaining = raceCap <= 0 ? 0 : (std::max)(0, raceCap - (std::max)(0, player.GetPickMoney()));
+	int boxCap = remaining;
+	if (debut)
+		boxCap = (std::min)(boxCap, debut->pickupPerBox);
+	else
+	{
+		const std::string& level = _tournament->GetCurTrack().level;
+		for (const TrackCashBoxLimit& rule : cTrackCashBoxLimits)
+			if (level == rule.level)
+			{
+				boxCap = (std::min)(boxCap, rule.cashPerBox);
+				break;
+			}
+	}
+
+	cash = rawValue >= static_cast<float>(boxCap) ? boxCap : static_cast<int>(rawValue);
+	return true;
+}
+
+static Garage::Car* FindCampaignDebutReward(Race& race, Player* player)
+{
+	if (!race.IsCampaign() || !player || !player->IsHuman())
+		return NULL;
+
+	const auto* route = GetPilotDebutRoute(player->GetPilotProfile());
+	if (!route || !route->rewardRecord || !*route->rewardRecord)
+		return nullptr;
+
+	MapObjRec* record = race.GetDB()->GetRecord(MapObjLib::ctCar, route->rewardRecord, false);
+	return record ? race.GetGarage().FindCar(record) : NULL;
+}
+
 void Race::SnProfile::SavePlayer(Player* player, lsl::SWriter* writer)
 {
+	const auto* debutPilot = player->GetPilotProfile();
+	if (_race->_axelDebutCompleted && player->IsHuman() && debutPilot
+		&& debutPilot->id == _race->_campaignDebutPilotId)
+	{
+		Garage::Car* reward = FindCampaignDebutReward(*_race, player);
+		if (reward && player->GetCampaignCarOffer(*reward->GetRecord()) == CampaignCarOwnership::Offer::Owned)
+			writer->WriteValue(debutPilot->id == "axel-ryder" ? "axelDebutRewardOwned" : "campaignDebutRewardOwned", true);
+	}
+
 	MapObjLib::SaveRecordRef(writer, "car", player->GetCar().record);
 	writer->WriteValue("plrId", player->GetId());
 	writer->WriteValue("gamerId", player->GetGamerId());
@@ -6636,6 +6801,21 @@ void Race::SnProfile::LoadPlayer(Player* player, lsl::SReader* reader)
 
 	if (reader->ReadValue("gamerId", numb))
 		player->SetGamerId(numb);
+
+	bool debutRewardOwned = false;
+	const auto* debutPilot = player->GetPilotProfile();
+	if (_race->_axelDebutCompleted && player->IsHuman() && debutPilot
+		&& debutPilot->id == _race->_campaignDebutPilotId
+		&& reader->ReadValue(debutPilot->id == "axel-ryder" ? "axelDebutRewardOwned" : "campaignDebutRewardOwned", debutRewardOwned)
+		&& debutRewardOwned)
+	{
+		if (Garage::Car* reward = FindCampaignDebutReward(*_race, player))
+		{
+			_race->GetGarage().GrantRewardCar(player, reward);
+			if (carRef == reward->GetRecord())
+				player->SetCar(carRef);
+		}
+	}
 
 	if (reader->ReadValue("netSlot", numb))
 		player->SetNetSlot(numb);
@@ -6731,6 +6911,16 @@ void Race::SnProfile::LoadAIPlayers(lsl::SReader* reader)
 
 void Race::SnProfile::EnterGame()
 {
+	_race->_campaignDebutPilotId.clear();
+	_race->_campaignDebutLaunchMap = nullptr;
+	_race->_axelDebutPending = false;
+	_race->_axelDebutCompleted = false;
+	_race->_axelDebutCashPaid = 0;
+	_race->_axelDebutInProgress = false;
+	_race->_axelDebutOfficialFinish = false;
+	_race->_axelDebutLastAttempt = false;
+	_race->_axelDebutTrackSaved = false;
+
 	_race->GetTournament().GetPlanets()[0]->Unlock();
 	_race->GetTournament().GetPlanets()[0]->Open();
 	_race->GetTournament().SetCurPlanet(_race->GetTournament().GetPlanets()[0]);
@@ -6740,6 +6930,13 @@ void Race::SnProfile::SaveGame(lsl::SWriter* writer)
 {
 	writer->WriteValue("carChanged", _race->_carChanged);
 	writer->WriteValue("minDifficulty", _race->_minDifficulty);
+	const bool legacyAxel = _race->_campaignDebutPilotId.empty() || _race->_campaignDebutPilotId == "axel-ryder";
+	if (!legacyAxel)
+		writer->WriteValue("campaignDebutPilotId", _race->_campaignDebutPilotId);
+	writer->WriteValue(legacyAxel ? "axelDebutPending" : "campaignDebutPending", _race->_axelDebutPending);
+	writer->WriteValue(legacyAxel ? "axelDebutCompleted" : "campaignDebutCompleted", _race->_axelDebutCompleted);
+	if (_race->_axelDebutCashPaid > 0)
+		writer->WriteValue(legacyAxel ? "axelDebutCashPaid" : "campaignDebutCashPaid", _race->_axelDebutCashPaid);
 
 	SaveTournament(writer);
 	//SaveWorkshop(writer);
@@ -6753,6 +6950,35 @@ void Race::SnProfile::LoadGame(lsl::SReader* reader)
 {
 	reader->ReadValue("carChanged", _race->_carChanged);
 	reader->ReadValue("minDifficulty", _race->_minDifficulty);
+	_race->_axelDebutPending = false;
+	_race->_axelDebutCompleted = false;
+	_race->_campaignDebutPilotId.clear();
+	_race->_campaignDebutLaunchMap = nullptr;
+	std::string pilotId;
+	const bool hasPilotId = reader->ReadValue("campaignDebutPilotId", pilotId);
+	const bool legacyAxel = !hasPilotId;
+	int cashPaid = 0;
+	_race->_axelDebutCashPaid = 0;
+	if (legacyAxel || FindCampaignDebutRoute(pilotId))
+	{
+		reader->ReadValue(legacyAxel ? "axelDebutPending" : "campaignDebutPending", _race->_axelDebutPending);
+		reader->ReadValue(legacyAxel ? "axelDebutCompleted" : "campaignDebutCompleted", _race->_axelDebutCompleted);
+		if (_race->_axelDebutPending != _race->_axelDebutCompleted)
+		{
+			_race->_campaignDebutPilotId = legacyAxel ? "axel-ryder" : pilotId;
+			if (reader->ReadValue(legacyAxel ? "axelDebutCashPaid" : "campaignDebutCashPaid", cashPaid) && cashPaid > 0)
+				_race->_axelDebutCashPaid = cashPaid;
+		}
+		else
+		{
+			_race->_axelDebutPending = false;
+			_race->_axelDebutCompleted = false;
+		}
+	}
+	_race->_axelDebutInProgress = false;
+	_race->_axelDebutOfficialFinish = false;
+	_race->_axelDebutLastAttempt = false;
+	_race->_axelDebutTrackSaved = false;
 
 	LoadTournament(reader);
 	//LoadWorkshop(reader);
@@ -6833,9 +7059,14 @@ void Race::CompleteRace(Player* player)
 		result.voiceNameDur = 1.5f;
 
 		Planet::Price price = _tournament->GetCurPlanet().GetPrice(result.place);
-		result.money = price.money;
-		result.points = price.points;
-		result.pickMoney = player->GetPickMoney();
+		result.money = _axelDebutInProgress ? 0 : price.money;
+		result.points = _axelDebutInProgress ? 0 : price.points;
+		const bool localHuman = IsOfflineCampaignHuman(*player);
+		const bool finishedOnTrack = localHuman && player->GetCar().numLaps >= _tournament->GetCurTrack().GetLapsCount();
+		// Synthetic standings on exit never deposit this player's course pickups.
+		// Preserve native non-debut accounting for the other race participants.
+		const bool keepPickups = finishedOnTrack || (!_axelDebutInProgress && !localHuman);
+		result.pickMoney = keepPickups ? player->GetPickMoney() : 0;
 
 		_results.push_back(result);
 
@@ -6912,15 +7143,59 @@ void Race::CompleteRace(const Results* results)
 	for (MyPlayers::iterator iter = players.begin(); iter != players.end(); ++iter)	
 		CompleteRace(iter->inst);
 
+	if (_axelDebutInProgress)
+	{
+		if (_axelDebutOfficialFinish)
+		{
+			// Finishing unlocks the campaign. OnLapPass grants the reward only for first place.
+			_axelDebutPending = false;
+			_axelDebutCompleted = true;
+
+			// Placement pays only the improvement; capped course pickups pay separately.
+			if (IsCampaign() && _profile && !_profile->netGame() && !results && _human)
+			{
+				Player* player = _human->GetPlayer();
+				const PilotProfile* pilot = player ? player->GetPilotProfile() : NULL;
+				if (pilot && pilot->id == _campaignDebutPilotId)
+				{
+					for (Result& result : _results)
+					{
+						if (result.playerId != player->GetId())
+							continue;
+
+						const int balance = player->GetMoney();
+						const int cash = LimitCreditToWalletRoom(balance, GetCampaignDebutCashForPlace(result.place) - _axelDebutCashPaid);
+						result.pickMoney = LimitCreditToWalletRoom(balance + cash, result.pickMoney);
+						if (cash > 0 || result.pickMoney > 0)
+							player->SetMoney(balance + cash + result.pickMoney);
+						_axelDebutCashPaid += cash;
+						result.money = cash;
+						break;
+					}
+				}
+			}
+		}
+		_axelDebutLastAttempt = true;
+		return;
+	}
+
 	if (IsCampaign())
 	{
-		for (Results::const_iterator iter = _results.begin(); iter != _results.end(); ++iter)
+		for (Result& result : _results)
 		{
-			Player* plr = GetPlayerById(iter->playerId);
+			Player* plr = GetPlayerById(result.playerId);
 			if (plr)
 			{
-				plr->AddMoney(iter->money + iter->pickMoney);
-				plr->AddPoints(iter->points);
+				if (IsOfflineCampaignHuman(*plr))
+				{
+					const int balance = plr->GetMoney();
+					const int placementCash = LimitCreditToWalletRoom(balance, result.money);
+					result.pickMoney = LimitCreditToWalletRoom(balance + placementCash, result.pickMoney);
+					plr->AddMoney(placementCash + result.pickMoney);
+				}
+				else
+					plr->AddMoney(result.money + result.pickMoney);
+				plr->AddPoints(result.points);
 			}
 		}
 	}
@@ -7465,6 +7740,7 @@ void Race::EnterProfile(Profile* profile, Mode mode)
 
 void Race::ExitProfile()
 {
+	_axelDebutQaOneLapSession = false;
 	if (_profile)
 	{		
 		_profile->Release();
@@ -7713,6 +7989,33 @@ void Race::ResetCarPos()
 	}
 }
 
+static bool ConsumeOneLapMarkerForAxelDebutQa(const Race::Profile* profile)
+{
+	if (!profile || profile->netGame())
+		return false;
+
+	std::filesystem::path appDir(FileSystem::GetInstance()->appPath());
+	if (appDir.filename().empty())
+		appDir = appDir.parent_path();
+	const auto markerPath = appDir / "qa-axel-debut-one-lap.local";
+	std::ifstream marker(markerPath);
+	std::string allowedProfile, extra;
+	if (!(marker >> allowedProfile) || (marker >> extra) || allowedProfile != profile->GetName())
+		return false;
+
+	// Do not honor this local QA switch in packaged or installed copies.
+	const auto candidate = appDir.parent_path().parent_path();
+	const auto qa = candidate.parent_path();
+	std::error_code ec;
+	if (!std::filesystem::equivalent(candidate, qa / "Riffshot-candidata-main", ec)
+		|| !std::filesystem::equivalent(qa, qa.parent_path() / "QA", ec))
+		return false;
+
+	// One-shot arming: nothing persists on disk after enabling the current profile session.
+	marker.close();
+	return std::filesystem::remove(markerPath, ec) && !ec;
+}
+
 void Race::StartRace()
 {
 	const Environment::WorldType envWorldType[Planet::cWorldTypeEnd] = {Environment::wtWorld1, Environment::wtWorld2, Environment::wtWorld3, Environment::wtWorld4, Environment::wtWorld5, Environment::wtWorld6};
@@ -7720,6 +8023,30 @@ void Race::StartRace()
 
 	if (!_startRace)
 	{
+		_axelDebutLastAttempt = false;
+		if (_axelDebutInProgress)
+		{
+			Planet::Track& track = _tournament->GetCurTrack();
+			_axelDebutOriginalTrackLevel = track.level;
+			_axelDebutOriginalTrackWorld = track.world;
+			_axelDebutOriginalTrackLaps = track.numLaps;
+			_axelDebutTrackSaved = true;
+			const auto* route = FindCampaignDebutRoute(_campaignDebutPilotId);
+			track.level = _campaignDebutLaunchMap->path;
+			track.world = static_cast<Environment::WorldType>(_campaignDebutLaunchMap->worldIndex);
+			track.numLaps = route->laps;
+			if (_campaignDebutPilotId == "axel-ryder" && IsCampaign() && _profile && !_profile->netGame())
+			{
+				if (!_axelDebutQaOneLapSession)
+					_axelDebutQaOneLapSession = ConsumeOneLapMarkerForAxelDebutQa(_profile);
+				if (_axelDebutQaOneLapSession)
+				{
+					track.numLaps = 1;
+					LSL_LOG("Axel debut QA: one-lap fixture enabled for the selected profile");
+				}
+			}
+		}
+
 		_startRace = true;
 
 		_goRace = false;		
@@ -7731,6 +8058,9 @@ void Race::StartRace()
 		ResetChampion();
 		_lastThirdPlace = _lastLeadPlace = 0;
 
+		if (_human && _human->GetPlayer() && IsOfflineCampaignHuman(*_human->GetPlayer()))
+			_human->GetPlayer()->ResetPickMoney();
+
 		GetWorld()->LoadLevel(_tournament->GetCurTrack().level);		
 
 #ifdef _DEBUG
@@ -7739,7 +8069,7 @@ void Race::StartRace()
 		Environment::Wheater wheater = _tournament->GetWheater();
 #endif
 
-		GetWorld()->GetEnv()->SetWorldType(envWorldType[_tournament->GetCurPlanet().GetWorldType()]);
+		GetWorld()->GetEnv()->SetWorldType(envWorldType[GetRaceLaunchWorldType()]);
 		GetWorld()->GetEnv()->SetWheater(wheater);
 		GetWorld()->GetEnv()->StartScene();
 
@@ -7802,13 +8132,29 @@ void Race::StartRace()
 
 void Race::ExitRace(const Results* results)
 {
+	const bool wasAxelDebut = _axelDebutInProgress;
 	CompleteRace(results);
 	_goRace = false;
+
+	if (wasAxelDebut)
+	{
+		if (_axelDebutTrackSaved)
+		{
+			Planet::Track& track = _tournament->GetCurTrack();
+			track.level = _axelDebutOriginalTrackLevel;
+			track.world = _axelDebutOriginalTrackWorld;
+			track.numLaps = _axelDebutOriginalTrackLaps;
+		}
+		_axelDebutTrackSaved = false;
+		_axelDebutInProgress = false;
+		_campaignDebutLaunchMap = nullptr;
+	}
 
 	if (_startRace)
 	{
 		_startRace = false;
-		CompleteTutorialStage();
+		if (!wasAxelDebut)
+			CompleteTutorialStage();
 
 #if _DEBUG | DEBUG_PX
 		_aiSystem->FreeDebug();
@@ -7896,6 +8242,136 @@ bool Race::IsTutorialCompleted()
 	return _tutorialStage >= 3;
 }
 
+bool Race::RegisterCampaignDebutPurchase(Player* player, Garage::Car* car)
+{
+	if (!player || !IsOfflineCampaignHuman(*player) || !car || !car->GetRecord()
+		|| _axelDebutPending || _axelDebutCompleted)
+		return false;
+
+	const auto* pilot = player->GetPilotProfile();
+	const auto* route = GetPilotDebutRoute(pilot);
+	auto* reward = route ? FindCampaignDebutReward(*this, player) : nullptr;
+	if (!reward || player->GetCampaignCarOffer(*reward->GetRecord()) != CampaignCarOwnership::Offer::RewardOnly
+		|| !FindAvailableCampaignDebutMap(*route, true))
+		return false;
+
+	_campaignDebutPilotId = pilot->id;
+	_axelDebutPending = true;
+	return true;
+}
+
+bool Race::IsCampaignDebutPending() const
+{
+	const auto* player = _human ? _human->GetPlayer() : nullptr;
+	const auto* pilot = player ? player->GetPilotProfile() : nullptr;
+	return _axelDebutPending && player && IsOfflineCampaignHuman(*player)
+		&& pilot && pilot->id == _campaignDebutPilotId;
+}
+
+bool Race::IsCampaignDebutCompleted() const
+{
+	const auto* player = _human ? _human->GetPlayer() : nullptr;
+	const auto* pilot = player ? player->GetPilotProfile() : nullptr;
+	return _axelDebutCompleted && player && IsOfflineCampaignHuman(*player)
+		&& pilot && pilot->id == _campaignDebutPilotId;
+}
+
+bool Race::IsCampaignDebutInProgress() const
+{
+	return _axelDebutInProgress;
+}
+
+bool Race::WasCampaignDebutLastAttempt() const
+{
+	return _axelDebutLastAttempt;
+}
+
+bool Race::WasCampaignDebutOfficialFinish() const
+{
+	return _axelDebutLastAttempt && _axelDebutOfficialFinish;
+}
+
+bool Race::HasConfiguredCampaignDebut() const
+{
+	const auto* player = _human ? _human->GetPlayer() : nullptr;
+	return player && IsOfflineCampaignHuman(*player) && GetPilotDebutRoute(player->GetPilotProfile());
+}
+
+bool Race::HasCampaignDebutMap() const
+{
+	const auto* player = _human ? _human->GetPlayer() : nullptr;
+	const auto* route = player && IsOfflineCampaignHuman(*player) ? GetPilotDebutRoute(player->GetPilotProfile()) : nullptr;
+	return route && FindAvailableCampaignDebutMap(*route);
+}
+
+bool Race::CanRetryCampaignDebut()
+{
+	if (!_axelDebutCompleted || _axelDebutPending || _axelDebutInProgress || _startRace || !_human)
+		return false;
+
+	Player* player = _human->GetPlayer();
+	const auto* pilot = player ? player->GetPilotProfile() : nullptr;
+	if (!player || !IsOfflineCampaignHuman(*player) || !pilot || pilot->id != _campaignDebutPilotId || !HasCampaignDebutMap())
+		return false;
+	Garage::Car* reward = FindCampaignDebutReward(*this, player);
+	return reward && player->GetCampaignCarOffer(*reward->GetRecord()) == CampaignCarOwnership::Offer::RewardOnly;
+}
+
+bool Race::CanBeginCampaignDebut(const PilotProfile* requested)
+{
+	if (!requested || requested->id != _campaignDebutPilotId
+		|| !IsCampaignDebutPending() || _axelDebutCompleted || _axelDebutInProgress || _startRace)
+		return false;
+	auto* player = _human->GetPlayer();
+	if (player->GetPilotProfile() != requested || !player->GetCar().record || !HasCampaignDebutMap())
+		return false;
+	auto* reward = FindCampaignDebutReward(*this, player);
+	return reward && player->GetCampaignCarOffer(*reward->GetRecord()) == CampaignCarOwnership::Offer::RewardOnly;
+}
+
+bool Race::BeginCampaignDebut(const PilotProfile* requested)
+{
+	// A planet click must match the selected player's route. The no-argument
+	// button is explicitly the retry, not a second way to start a pending map.
+	if (requested ? !CanBeginCampaignDebut(requested) : !CanRetryCampaignDebut())
+		return false;
+
+	_axelDebutInProgress = true;
+	_axelDebutOfficialFinish = false;
+	_axelDebutLastAttempt = false;
+	_axelDebutTrackSaved = false;
+	_campaignDebutLaunchMap = nullptr;
+	return true;
+}
+
+bool Race::PrepareCampaignDebutStart()
+{
+	if (!_axelDebutInProgress)
+		return true;
+
+	auto* player = _human ? _human->GetPlayer() : nullptr;
+	const auto* pilot = player ? player->GetPilotProfile() : nullptr;
+	const auto* route = pilot && pilot->id == _campaignDebutPilotId ? GetPilotDebutRoute(pilot) : nullptr;
+	auto* reward = route && IsOfflineCampaignHuman(*player) && player->GetCar().record
+		? FindCampaignDebutReward(*this, player) : nullptr;
+	_campaignDebutLaunchMap = reward && player->GetCampaignCarOffer(*reward->GetRecord()) == CampaignCarOwnership::Offer::RewardOnly
+		? FindAvailableCampaignDebutMap(*route, true) : nullptr;
+	if (_campaignDebutLaunchMap)
+		return true;
+
+	// A missing route must not turn a debut click into a normal campaign race.
+	_axelDebutInProgress = false;
+	LSL_LOG("Campaign debut start cancelled: map, driver or reward unavailable");
+	return false;
+}
+
+Planet::WorldType Race::GetRaceLaunchWorldType() const
+{
+	return _campaignDebutLaunchMap
+		? static_cast<Planet::WorldType>(_campaignDebutLaunchMap->worldIndex)
+		: _tournament->GetCurPlanet().GetWorldType();
+}
+
 bool Race::GetSpringBorders() const
 {
 	return _springBorders;
@@ -7928,6 +8404,19 @@ void Race::OnLapPass(Player* player)
 	if (player->GetCar().numLaps >= _tournament->GetCurTrack().GetLapsCount())
 	{
 		CompleteRace(player);
+
+		const auto* debutPilot = _axelDebutInProgress && IsOfflineCampaignHuman(*player) ? player->GetPilotProfile() : nullptr;
+		if (debutPilot && debutPilot->id == _campaignDebutPilotId && !_axelDebutOfficialFinish)
+		{
+			const Result* official = GetResult(player->GetId());
+			if (official)
+			{
+				_axelDebutOfficialFinish = true;
+				if (official->place == 1)
+					if (Garage::Car* reward = FindCampaignDebutReward(*this, player))
+						GetGarage().GrantRewardCar(player, reward);
+			}
+		}
 
 		//One local for the whole chain: every arm sends the same player id, and
 		//hoisting it keeps each arm a single statement.

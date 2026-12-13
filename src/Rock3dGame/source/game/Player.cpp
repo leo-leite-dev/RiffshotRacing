@@ -5,6 +5,7 @@
 
 #include "game/Player.h"
 #include "game/PilotCatalog.h"
+#include "game/CampaignDebutRoutes.h"
 
 namespace r3d
 {
@@ -2050,6 +2051,10 @@ const Player::CarState& Player::GetCar() const
 
 void Player::SetCar(MapObjRec* record)
 {
+	if (record && IsHuman() && _race && _race->IsCampaign() &&
+		GetCampaignCarOffer(*record) == CampaignCarOwnership::Offer::RewardOnly)
+		return;
+
 	if (ReplaceRef(_car.record, record))
 	{
 		FreeCar(true);
@@ -2174,7 +2179,15 @@ void Player::TakeBonus(GameObject* bonus, BonusType type, float value)
 	{
 		case btMoney:
 		{
-			_pickMoney += static_cast<int>(value);
+			int cash = 0;
+			if (_race && _race->TryGetCampaignPickupCash(*this, value, cash))
+			{
+				if (cash == 0)
+					break;
+			}
+			else
+				cash = static_cast<int>(value);
+			_pickMoney += cash;
 			MyEventData moneyData(Slot::cTypeEnd, btMoney, record);
 			SendEvent(cPlayerPickItem, &moneyData);
 		}
@@ -2309,6 +2322,18 @@ int Player::GetGamerId() const
 void Player::SetGamerId(int value)
 {
 	_gamerId = CanonicalPilotGamerId(value);
+	if (IsHuman())
+	{
+		const PilotProfile* pilot = FindPilotByGamerId(_gamerId);
+		const auto* route = pilot && !pilot->originId.empty() ? FindCampaignDebutRoute(pilot->id, pilot->originId) : nullptr;
+		if (route && route->rewardRecord && *route->rewardRecord)
+		{
+			_campaignCars.ReserveReward(route->rewardRecord);
+			if (_race && _race->IsCampaign() && _car.record &&
+				_car.record->GetName() == route->rewardRecord)
+				SetCar(NULL);
+		}
+	}
 }
 
 unsigned Player::GetNetSlot() const

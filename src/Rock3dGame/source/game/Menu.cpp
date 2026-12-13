@@ -949,6 +949,12 @@ void Menu::OnFinishClose()
 	SetState(msRace2);
 	_game->OnFinishFrameClose();
 
+	if (GetRace()->WasCampaignDebutLastAttempt())
+	{
+		_raceMenu2->SetState(n::RaceMenu::msAngar);
+		return;
+	}
+
 	if (GetRace()->GetPlanetChampion())
 	{
 		Planet* nextPlanet = GetGame()->GetRace()->GetTournament().GetNextPlanet();

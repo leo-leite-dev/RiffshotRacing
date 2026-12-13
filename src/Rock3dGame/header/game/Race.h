@@ -20,6 +20,7 @@ namespace game
 class GameMode;
 class Race;
 class Tournament;
+struct CampaignDebutMap;
 
 class Workshop
 {
@@ -746,6 +747,20 @@ private:
 	int _tutorialStage;
 	bool _springBorders;
 	bool _enableMineBug;
+	// Axel legacy save keys are preserved. New routes bind to the selected pilot.
+	std::string _campaignDebutPilotId;
+	const CampaignDebutMap* _campaignDebutLaunchMap = nullptr;
+	bool _axelDebutPending;
+	bool _axelDebutCompleted;
+	int _axelDebutCashPaid;
+	bool _axelDebutInProgress;
+	bool _axelDebutOfficialFinish;
+	bool _axelDebutLastAttempt;
+	bool _axelDebutTrackSaved;
+	bool _axelDebutQaOneLapSession = false; // Local QA only; never loaded or saved.
+	std::string _axelDebutOriginalTrackLevel;
+	Environment::WorldType _axelDebutOriginalTrackWorld;
+	unsigned _axelDebutOriginalTrackLaps;
 	
 	Workshop* _workshop;
 	Garage* _garage;
@@ -767,6 +782,7 @@ private:
 	void DisposePlayer(Player* player);	
 
 	//игрок завершил трасу, вызвается в порядке убывания по месту
+	bool IsOfflineCampaignHuman(const Player& player) const;
 	void CompleteRace(Player* player);
 	void CompleteRace(const Results* results);
 	void CompletePlanet(int index);
@@ -863,6 +879,22 @@ public:
 	void CompleteTutorialStage();
 	bool IsTutorialCompletedFirstStage();
 	bool IsTutorialCompleted();
+
+	bool RegisterCampaignDebutPurchase(Player* player, Garage::Car* car);
+	bool IsCampaignDebutPending() const;
+	bool IsCampaignDebutCompleted() const;
+	bool IsCampaignDebutInProgress() const;
+	bool WasCampaignDebutLastAttempt() const;
+	bool WasCampaignDebutOfficialFinish() const;
+	int GetCampaignDebutCashForPlace(int place) const;
+	bool TryGetCampaignPickupCash(const Player& player, float rawValue, int& cash) const;
+	bool CanRetryCampaignDebut();
+	bool HasConfiguredCampaignDebut() const;
+	bool HasCampaignDebutMap() const;
+	bool CanBeginCampaignDebut(const PilotProfile* requested);
+	bool BeginCampaignDebut(const PilotProfile* requested = nullptr);
+	bool PrepareCampaignDebutStart();
+	Planet::WorldType GetRaceLaunchWorldType() const;
 
 	bool GetSpringBorders() const;
 	void SetSpringBorders(bool value);

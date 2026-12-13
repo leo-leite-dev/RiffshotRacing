@@ -951,9 +951,16 @@ void GameMode::DoStartRace()
 {
 	_startRace = -1;
 
+	if (!GetRace()->PrepareCampaignDebutStart())
+	{
+		_goRaceTime = -1;
+		_menu->SetState(Menu::msRace2);
+		return;
+	}
+
 	_commentator->ResetState();
 	_world->GetCamera()->StopFly();
-	_world->GetResManager()->LoadWorld(GetRace()->GetTournament().GetCurPlanet().GetWorldType());
+	_world->GetResManager()->LoadWorld(GetRace()->GetRaceLaunchWorldType());
 	GetRace()->StartRace();
 	SetSemaphore(_world->GetMap()->GetSemaphore());
 

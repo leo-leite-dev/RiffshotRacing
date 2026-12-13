@@ -30,6 +30,16 @@ Ampliar integração da campanha: regras de desbloqueio, recursos visuais, contr
 
 **Campanha por piloto (planejada):** planeta natal e carro exclusivo por piloto. A estreia começa no planeta natal com veículo provisório bancado por um NPC; o resultado da corrida libera o carro do piloto conforme regra a definir. Primeiro validar uma pista adaptada pro Axel com o editor do Motor Rock; só depois avaliar circuitos feitos do zero. Ver subtarefas no Checklist.
 
+**Tela Planetas (funcional):** apresentar todos os planetas originais do jogo e os natais dos pilotos jogáveis. Na primeira visita, o planeta natal do piloto escolhido aparece primeiro, selecionado e como único desbloqueado; os demais aparecem com cadeado. Resultado, prêmios e rota da estreia mantêm as regras já validadas. Critério da etapa 6, sem redesign nem liberação das tarefas de pista.
+
+**Planetas natais (arte do menu):** criar uma representação para cada um dos nove pilotos jogáveis, inspirada na descrição do personagem e no estilo dos planetas originais. Reutilizar o modelo, a moldura e os recursos do próprio jogo; manter os seis planetas originais e não aguardar imagens externas. Esta entrega não cria pistas nem altera as regras da campanha.
+
+**Planetas natais na seleção de piloto:** substituir a prévia antiga de cada um dos nove pilotos pela mesma representação exibida em Viajar. Manter retratos, molduras, comandos e fluxo de seleção; não alterar desbloqueios, pistas nem saves. QA: conferir os nove vínculos e comparar o mesmo planeta nas duas telas.
+
+- [ ] Na estreia e na revanche, usar o carro do piloto escolhido pelo jogador e todos os demais pilotos jogáveis, cada um no próprio carro. Reservar o chefe e seu carro para o campeonato principal. Candidata A6C5D192: a corrida herda o slot 1 de Intária (`scMardock`/`manticoraBoss`) antes de renomear os rivais. Corrigir só a montagem desses dois grids, sem alterar o torneio global, e validar a capacidade para todos.
+
+**Andamento da etapa 6 (13/12):** a Normandy integrou na main o fluxo inicial do Axel: compra, estreia, derrota/revanche e prêmio exclusivo persistente no código. Build e QA continuam pendentes; o Conectar mantém o executável anterior. O grid de rivais, a expansão aos demais pilotos, pistas/IDs aprovados e a regressão visual não foram marcados como concluídos.
+
 ## Etapa 7/8 · Candidato Windows e performance — trabalho paralelo, aceite após integração
 
 Montar um único candidato estável; reproduzir a mesma corrida em FHD e QHD. **Saída:** prova de resolução interna, tempos de quadro, FPS/1% low, configuração, GPU e artefatos de medição. QHD nativo/120 FPS é meta, não resultado. Disponibilização externa só se decidida e após conferência de licença dos assets e dependências. Multiplayer, se for liberado, exige uma trilha própria de comportamento e rede.
@@ -45,3 +55,7 @@ Comparar as alternativas e os riscos de substituir dependências sem mudar o gam
 **Critério de passagem:** código presente não é aceite. Cada linha do checklist precisa de resultado, data, commit/build, modo/arquivo de evidência e condição pendente. Deixar explícito: concluído, implementado sem aceite, parcial, bloqueado ou planejado. Não usar percentual somando tarefas de naturezas diferentes.
 
 **Numeração:** esta proposta agrupa o trabalho de outro jeito. Se for adotada, manter no histórico a numeração antiga (ex.: 5.4.3 em Vehicles e 4.5 no laboratório de planetas), em vez de reescrever referências passadas.
+
+## Bugs
+
+- [ ] RIF-005: O bloqueio da primeira visita do Axel pode cair antes de comprar o carro. Evidência estática: AngarFrame::HomeOnly() em RaceMenu2.cpp; reprodução em jogo pendente. Aceite: preservar o bloqueio antes da compra, a estreia após comprar e a progressão após vitória e reabertura do save.

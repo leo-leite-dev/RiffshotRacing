@@ -60,8 +60,9 @@ const float cPilotPlanetPolarAxisY = 0.9063077870f;
 const float cPilotPlanetPolarAxisZ = 0.4226182617f;
 const float cPilotPlanetViewportWidth = 510.0f;
 const float cPilotPlanetViewportHeight = 510.0f;
-const float cPilotVehicleViewportWidth = 580.0f;
-const float cPilotVehicleViewportHeight = 330.0f;
+// View3d scales each projected axis by its viewport dimension. A square
+// fit keeps the pilot car's proportions while rotating on its display.
+const float cPilotVehicleViewportSize = 480.0f;
 const float cBottomMenuCanvasWidth = 2048.0f;
 const float cBottomMenuCanvasHeight = 454.45f;
 // Bleed the existing artwork into the viewport edges.
@@ -410,11 +411,51 @@ const char* const cPilotDisplayPlatformAssetRoot =
 const char* const cPilotDisplayPlatformFileRoot =
 	"..\\..\\..\\assets\\ui\\character-selection\\platform3d\\display-platform\\";
 
+const char* const cHomePlanetMesh = "GUI\\planet.r3d";
+
+graph::Tex2DResource* GetHomePlanetTexture(Menu* menu, const PilotProfile& pilot)
+{
+	return pilot.originId.empty() ? NULL
+		: menu->GetTexture("GUI\\Planets\\RiffshotHome\\" + pilot.originId + ".dds", false);
+}
+
 std::string PilotPortraitPath(const PilotProfile& pilot)
 {
 	const std::string portraitId = pilot.id == "drax-mare" ? "drak-mare" : pilot.id;
 	return std::string(cPilotPortraitRoot) + portraitId + ".png";
 }
+
+} // namespace
+
+graph::Tex2DResource* GetCampaignPilotPortrait(Menu* menu, const PilotProfile& pilot,
+	bool useSelectionFallback)
+{
+	const std::string path = "assets\\ui\\hud\\pilot-portraits\\" + pilot.id + ".png";
+	const std::string resource = "..\\..\\..\\" + path;
+	if (graph::Tex2DResource* loaded = menu->GetTexture(resource, false))
+		return loaded;
+	const std::string fromExe = "..\\..\\" + path;
+	std::ifstream file(fromExe.c_str(), std::ios::binary);
+	if (file)
+	{
+		file.close();
+		try
+		{
+			menu->GetGame()->GetWorld()->GetResManager()->GetImageLib().LoadImage(
+				resource, 1, false, false, -1, true);
+			if (graph::Tex2DResource* portrait = menu->GetTexture(resource, false))
+				return portrait;
+		}
+		catch (const std::exception& error)
+		{
+			LSL_LOG(std::string("Unable to load campaign portrait: ") + error.what());
+		}
+	}
+	return useSelectionFallback ? menu->GetTexture(PilotPortraitPath(pilot), false) : NULL;
+}
+
+namespace
+{
 
 std::string PilotSkillIconPath(const PilotProfile& pilot)
 {
@@ -522,6 +563,7 @@ const VehicleShopCardRect cVehicleShopLockRects[8] = {SHOP_SLOTS(SHOP_LOCK)};
 #undef SHOP_THUMB
 #undef SHOP_SLOT
 
+const VehicleShopCardRect cVehicleShopTitleRect = {25.0f, 31.0f, 240.0f, 94.0f};
 const VehicleShopCardRect cVehicleShopNameRect = {685.0f, 179.0f, 790.0f, 98.0f};
 const VehicleShopCardRect cVehicleShopBackHitRect = {78.0f, 353.0f, 270.0f, 118.0f};
 const VehicleShopCardRect cVehicleShopHudPriceLabelRect = {385.0f, 351.0f, 271.0f, 45.0f};
@@ -1225,8 +1267,8 @@ GarageFrame::GarageFrame(Menu* menu, RaceMenu* raceMenu, gui::Widget* parent): M
 {
 	const D3DXCOLOR color2 = D3DXCOLOR(214.0f, 214.0f, 214.0f, 255.0f)/255.0f;
 
-	StringValue strLabels[cLabelEnd] = {svGarage, svNull, svNull, svNull};
-	std::string fontLabels[cLabelEnd] = {"Header", "ShopName", "Small", "Small"};
+	StringValue strLabels[cLabelEnd] = {svNull, svNull, svNull, svNull};
+	std::string fontLabels[cLabelEnd] = {"ShopPerformanceHeader", "ShopName", "Small", "Small"};
 	gui::Text::HorAlign horLabels[cLabelEnd] = {gui::Text::haCenter, gui::Text::haCenter, gui::Text::haLeft, gui::Text::haCenter};
 	gui::Text::VertAlign vertLabels[cLabelEnd] = {gui::Text::vaCenter, gui::Text::vaCenter, gui::Text::vaCenter, gui::Text::vaCenter};
 	D3DXCOLOR colorLabels[cLabelEnd] = {color2, clrWhite, color2, color2};
@@ -1265,7 +1307,6 @@ GarageFrame::GarageFrame(Menu* menu, RaceMenu* raceMenu, gui::Widget* parent): M
 	_headerBg->SetAlign(gui::Widget::waCenter);
 	_headerBg->SetVisible(false);
 
-	// Keep the left plate in the HUD artwork empty.
 	for (unsigned i = 0; i < 2; ++i)
 	{
 		_shopCarArrows[i] = _raceMenu->CreateArrow(_topPanel, this);
@@ -1323,9 +1364,13 @@ GarageFrame::GarageFrame(Menu* menu, RaceMenu* raceMenu, gui::Widget* parent): M
 		}
 	}
 
-	gui::Widget* labelsParent[cLabelEnd] = {_headerBg, _hudFrame, _hudFrame, _hudFrame};
+	gui::Widget* labelsParent[cLabelEnd] = {_hudFrame, _hudFrame, _hudFrame, _hudFrame};
 	for (int i = 0; i < cLabelEnd; ++i)
 		_labels[i] = menu->CreateLabel(strLabels[i], labelsParent[i], fontLabels[i], NullVec2, horLabels[i], vertLabels[i], colorLabels[i]);
+	_labels[mlHeader]->SetText("Loja");
+	_labels[mlHeader]->SetAnchor(gui::Widget::waNone);
+	_labels[mlHeader]->SetAlign(gui::Widget::waNone);
+	_labels[mlHeader]->SetEnabled(false);
 	_labels[mlCarName]->SetText("");
 	_labels[mlCarInfo]->SetWordWrap(true);
 	_labels[mlCarInfo]->SetFlag(gui::Widget::wfClientClip, true);
@@ -1443,7 +1488,7 @@ GarageFrame::~GarageFrame()
 	menu()->ReleaseWidget(_topPanel);
 }
 
-gui::PlaneFon* GarageFrame::AddCar(gui::Grid* grid, Garage::Car* car, bool locked)
+gui::PlaneFon* GarageFrame::AddCar(gui::Grid* grid, Garage::Car* car, bool locked, bool revealIdentity)
 {
 	std::string thumbnailPath("GUI\\Cars\\");
 	thumbnailPath += car->GetRecord()->GetName();
@@ -1471,6 +1516,7 @@ gui::PlaneFon* GarageFrame::AddCar(gui::Grid* grid, Garage::Car* car, bool locke
 	CarData data;
 	data.car = car;
 	data.locked = locked;
+	data.revealIdentity = revealIdentity;
 	_cars.push_back(data);
 
 	return plane;
@@ -1534,19 +1580,21 @@ void GarageFrame::UpdateCarList(gui::Grid* grid)
 
 	for (Garage::Cars::const_iterator iter = avCars.begin(); iter != avCars.end(); ++iter)
 	{
-		gui::PlaneFon* plane = AddCar(grid, *iter, false);
+		gui::PlaneFon* plane = AddCar(grid, *iter, false, false);
 		size = plane->GetSize();
 	}
 
 	for (Garage::Cars::const_iterator iter = secretCars.begin(); iter != secretCars.end(); ++iter)
 	{
-		gui::PlaneFon* plane = AddCar(grid, *iter, false);
+		gui::PlaneFon* plane = AddCar(grid, *iter, false, false);
 		size = plane->GetSize();
 	}
 
 	for (Garage::Cars::const_iterator iter = lockCars.begin(); iter != lockCars.end(); ++iter)
 	{
-		gui::PlaneFon* plane = AddCar(grid, *iter, true);
+		const bool revealIdentity = (*iter)->GetRecord() &&
+			(*iter)->GetRecord()->GetName() == "axel";
+		gui::PlaneFon* plane = AddCar(grid, *iter, true, revealIdentity);
 		size = plane->GetSize();
 	}
 
@@ -1649,7 +1697,8 @@ void GarageFrame::AdjustCarList()
 void GarageFrame::SelectCar(const CarData& carData)
 {
 	_carData = carData;
-	_raceMenu->carFrame()->SetCar(carData.car, player()->GetColor(), carData.locked);	
+	const bool hideIdentity = carData.locked && !carData.revealIdentity;
+	_raceMenu->carFrame()->SetCar(carData.car, player()->GetColor(), hideIdentity);
 
 	Invalidate();
 }
@@ -2135,6 +2184,14 @@ void GarageFrame::OnAdjustLayout(const D3DXVECTOR2& vpSize)
 	LayoutColorSelectorVisuals();
 	UpdateColorCarouselControls();
 
+	const VehicleShopCardRect& title = cVehicleShopTitleRect;
+	_labels[mlHeader]->SetPos(D3DXVECTOR2(
+		(title.x + title.width * 0.5f - cVehicleShopCardWidth * 0.5f) * scale,
+		(title.y + title.height * 0.5f - cVehicleShopCardHeight * 0.5f) * scale));
+	_labels[mlHeader]->SetSize(D3DXVECTOR2(title.width, title.height) * scale);
+	_labels[mlHeader]->SetFont(menu()->GetFont(scale < 0.90f
+		? "ShopPerformanceHeaderCompact" : "ShopPerformanceHeader"));
+
 	const D3DXVECTOR2 nameCenter = VehicleShopCardCenter(scale, cVehicleShopNameRect);
 	_labels[mlCarName]->SetPos(nameCenter);
 	_labels[mlCarName]->SetSize(VehicleShopCardSize(scale, cVehicleShopNameRect));
@@ -2423,8 +2480,9 @@ void GarageFrame::OnInvalidate()
 		if (carName[i] >= 'a' && carName[i] <= 'z')
 			carName[i] = static_cast<char>(carName[i] - 'a' + 'A');
 	}
-	_labels[mlCarName]->SetText(_carData.locked ? GetString(_SC(svLockedCarName)) : carName);
-	_labels[mlCarInfo]->SetText(GetString(!_carData.locked ? car()->GetDesc() : _SC(svLockedCarInfo)));
+	const bool hideIdentity = _carData.locked && !_carData.revealIdentity;
+	_labels[mlCarName]->SetText(hideIdentity ? GetString(_SC(svLockedCarName)) : carName);
+	_labels[mlCarInfo]->SetText(GetString(!hideIdentity ? car()->GetDesc() : _SC(svLockedCarInfo)));
 	UpdateShopPriceText();
 	UpdateShopBalance();
 	UpdatePerformanceStats();
@@ -2528,14 +2586,21 @@ bool GarageFrame::OnClick(gui::Widget* sender, const gui::MouseClick& mClick)
 		{
 			std::string message = GetString(svBuyCar);
 			if (HasString(svBuyCar))
-				message = lsl::StrFmt(message.c_str(), menu()->FormatCurrency(garage().GetCarCost(car())).c_str());
+			{
+				const int cost = garage().GetCarCost(car());
+				const std::string price = menu()->GetLanguage() == "portuguese"
+					? FormatShopPrice(cost) : menu()->FormatCurrency(cost);
+				message = lsl::StrFmt(message.c_str(), price.c_str());
+			}
 
 			if (menu()->IsCampaign())
 				ShowAccept(message, sender, sender->GetSize());
 			else
 			{
-				menu()->BuyCar(car());
-				_raceMenu->SetState(RaceMenu::msMain);
+				const bool bought = menu()->BuyCar(car());
+				const bool startCampaignDebut = bought
+					&& menu()->GetRace()->RegisterCampaignDebutPurchase(player(), car());
+				_raceMenu->SetState(startCampaignDebut ? RaceMenu::msAngar : RaceMenu::msMain);
 			}
 		}
 		else
@@ -2585,8 +2650,13 @@ bool GarageFrame::OnClick(gui::Widget* sender, const gui::MouseClick& mClick)
 	{
 		if (menu()->GetAcceptResultYes() && SelectedOffer() == CampaignCarOwnership::Offer::ForSale)
 		{	
+			const bool firstCampaignCar = menu()->IsCampaign() && player() && !player()->GetCar().record;
 			if (menu()->BuyCar(car()))
-				_raceMenu->SetState(RaceMenu::msMain);
+			{
+				const bool startCampaignDebut = firstCampaignCar
+					&& menu()->GetRace()->RegisterCampaignDebutPurchase(player(), car());
+				_raceMenu->SetState(startCampaignDebut ? RaceMenu::msAngar : RaceMenu::msMain);
+			}
 			else
 				ShowMessage(svHintCantMoney, _menuItems[miBuy], _menuItems[miBuy]->GetSize());
 		}
@@ -3806,15 +3876,9 @@ void WorkshopFrame::OnProcessEvent(unsigned id, EventData* data)
 
 
 
-PilotPlanetScene* GamersFrame::CreatePilotPlanetScene(int pilotIndex, bool vehicle)
+static PilotPlanetScene* LoadPilotPreviewScene(Menu* activeMenu, gui::ViewPort3d* viewport,
+	const PilotProfile& pilot, bool vehicle, bool withPlatform)
 {
-	const std::vector<PilotProfile>& pilots = GetPilotCatalog();
-	if (pilotIndex < 0 || pilotIndex >= static_cast<int>(pilots.size()))
-		return NULL;
-
-	const PilotProfile& pilot = pilots[pilotIndex];
-	if (vehicle && !PilotHasVehicleModel(pilot))
-		return NULL;
 	const std::string directory = vehicle ? PilotVehicleAssetRoot(pilot) : PilotPlanetAssetRoot(pilot);
 	const std::string fileDirectory = vehicle ? PilotVehicleFileRoot(pilot) : PilotPlanetFileRoot(pilot);
 	const std::string manifestPath = fileDirectory + pilot.id + ".planet";
@@ -3965,7 +4029,7 @@ PilotPlanetScene* GamersFrame::CreatePilotPlanetScene(int pilotIndex, bool vehic
 	if (!input || token != "END")
 		throw lsl::Error("incomplete pilot planet manifest: " + manifestPath);
 
-	ResourceManager* resources = menu()->GetGame()->GetWorld()->GetResManager();
+	ResourceManager* resources = activeMenu->GetGame()->GetWorld()->GetResManager();
 	for (unsigned material = 0; material < materials.size(); ++material)
 	{
 		const MaterialRecord& record = materials[material];
@@ -3987,7 +4051,6 @@ PilotPlanetScene* GamersFrame::CreatePilotPlanetScene(int pilotIndex, bool vehic
 			if (!resources->GetMeshLib().Find(meshName))
 				resources->GetMeshLib().LoadMesh(meshName, false, false, false);
 		}
-	gui::ViewPort3d* viewport = vehicle ? _vehicleViewport : _planetViewport;
 	gui::Context& context = viewport->GetBox()->GetContext();
 	PilotPlanetScene* scene = new PilotPlanetScene(vehicle);
 	try
@@ -4079,7 +4142,7 @@ PilotPlanetScene* GamersFrame::CreatePilotPlanetScene(int pilotIndex, bool vehic
 				: "-";
 			graph::Tex2DResource* texture = NULL;
 			if (imageFile != "-")
-				texture = menu()->GetTexture(directory + imageFile);
+				texture = activeMenu->GetTexture(directory + imageFile);
 
 			if (primitive->kind == "POINTS")
 			{
@@ -4151,7 +4214,7 @@ PilotPlanetScene* GamersFrame::CreatePilotPlanetScene(int pilotIndex, bool vehic
 
 			const std::string meshName = directory + primitive->filename;
 			gui::Mesh3d* mesh = context.CreateMesh3d();
-			mesh->SetMesh(menu()->GetMesh(meshName));
+			mesh->SetMesh(activeMenu->GetMesh(meshName));
 			gui::Material* meshMaterial = mesh->GetOrCreateMaterial();
 			meshMaterial->SetColor(color);
 			if (texture)
@@ -4169,7 +4232,7 @@ PilotPlanetScene* GamersFrame::CreatePilotPlanetScene(int pilotIndex, bool vehic
 			if (material && material->doubleSided)
 			{
 				gui::Mesh3d* backFace = context.CreateMesh3d();
-				backFace->SetMesh(menu()->GetMesh(meshName));
+				backFace->SetMesh(activeMenu->GetMesh(meshName));
 				backFace->invertCullFace = true;
 				gui::Material* backMaterial = backFace->GetOrCreateMaterial();
 				backMaterial->SetColor(color);
@@ -4187,9 +4250,9 @@ PilotPlanetScene* GamersFrame::CreatePilotPlanetScene(int pilotIndex, bool vehic
 				scene->nodes[primitive->node]->InsertChild(backFace);
 			}
 		}
-		if (vehicle)
+		if (vehicle && withPlatform)
 		{
-			ResourceManager* platformResources = menu()->GetGame()->GetWorld()->GetResManager();
+			ResourceManager* platformResources = activeMenu->GetGame()->GetWorld()->GetResManager();
 			const char* const platformMeshes[] = {
 				"primitive_2_0.r3d", "primitive_3_0.r3d"
 			};
@@ -4205,7 +4268,7 @@ PilotPlanetScene* GamersFrame::CreatePilotPlanetScene(int pilotIndex, bool vehic
 			if (!platformResources->GetImageLib().Find(platformTexturePath))
 				platformResources->GetImageLib().LoadImage(
 					platformTexturePath, 1, false, false, -1, true);
-			graph::Tex2DResource* platformTexture = menu()->GetTexture(platformTexturePath);
+			graph::Tex2DResource* platformTexture = activeMenu->GetTexture(platformTexturePath);
 
 			// Keep the platform broad enough to span most of the preview panel,
 			// matching the character-selection reference composition.
@@ -4229,7 +4292,7 @@ PilotPlanetScene* GamersFrame::CreatePilotPlanetScene(int pilotIndex, bool vehic
 			for (unsigned i = 0; i < ARRAY_LENGTH(platformMeshes); ++i)
 			{
 				gui::Mesh3d* platformMesh = context.CreateMesh3d();
-				platformMesh->SetMesh(menu()->GetMesh(
+				platformMesh->SetMesh(activeMenu->GetMesh(
 					std::string(cPilotDisplayPlatformAssetRoot) + "textured_" + platformMeshes[i]));
 				gui::Material* platformMaterial = platformMesh->GetOrCreateMaterial();
 				platformMaterial->SetColor(clrWhite);
@@ -4265,6 +4328,53 @@ PilotPlanetScene* GamersFrame::CreatePilotPlanetScene(int pilotIndex, bool vehic
 	return scene;
 }
 
+PilotPlanetScene* GamersFrame::CreatePilotPlanetScene(int pilotIndex, bool vehicle)
+{
+	const auto& pilots = GetPilotCatalog();
+	if (pilotIndex < 0 || pilotIndex >= static_cast<int>(pilots.size()))
+		return NULL;
+
+	const auto& pilot = pilots[pilotIndex];
+	if (vehicle)
+		return PilotHasVehicleModel(pilot)
+			? LoadPilotPreviewScene(menu(), _vehicleViewport, pilot, true, true) : NULL;
+
+	graph::Tex2DResource* texture = GetHomePlanetTexture(menu(), pilot);
+	if (!texture)
+	{
+		LSL_LOG("Missing home planet in pilot selection: " + pilot.originId);
+		return NULL;
+	}
+
+	// Same mesh and texture as Viajar, in the existing selection viewport.
+	gui::Context& context = _planetViewport->GetBox()->GetContext();
+	gui::Mesh3d* display = context.CreateMesh3d();
+	display->SetMesh(GetMesh(cHomePlanetMesh));
+	display->GetMaterial()->GetSampler().SetTex(texture);
+	display->GetMaterial()->GetSampler().SetFiltering(graph::BaseSampler::sfAnisotropic);
+
+	const AABB bounds = display->GetLocalAABB(false);
+	const D3DXVECTOR3 size = bounds.max - bounds.min;
+	const float diameter = std::max(size.x, std::max(size.y, size.z));
+	const float scale = diameter > 0.0f ? 1.0f / diameter : 1.0f;
+	display->SetPos((bounds.min + bounds.max) * -0.5f);
+
+	PilotPlanetScene* scene = new PilotPlanetScene(false);
+	scene->sceneRoot = context.CreateDummy3d();
+	scene->spinRoot = context.CreateDummy3d();
+	scene->transformRoot = context.CreateDummy3d();
+	scene->transformRoot->SetScale(D3DXVECTOR3(scale, scale, scale));
+	D3DXQUATERNION rotation;
+	D3DXQuaternionRotationAxis(&rotation, &XVector,
+		D3DX_PI / 2.0f + cPilotPlanetPreviewTiltRadians);
+	scene->transformRoot->SetRot(rotation);
+	_planetViewport->GetBox()->InsertChild(scene->sceneRoot);
+	scene->sceneRoot->InsertChild(scene->spinRoot);
+	scene->spinRoot->InsertChild(scene->transformRoot);
+	scene->transformRoot->InsertChild(display);
+	return scene;
+}
+
 void GamersFrame::ActivatePilotPlanetScene(int pilotIndex)
 {
 	const std::vector<PilotProfile>& pilots = GetPilotCatalog();
@@ -4279,10 +4389,9 @@ void GamersFrame::ActivatePilotPlanetScene(int pilotIndex)
 			_vehicleScenes[i]->sceneRoot->SetActive(i == pilotIndex);
 	}
 
-	const bool hasPlanet = pilots[pilotIndex].id != "rox-z7";
-	_planetViewport->SetVisible(hasPlanet);
-	if (hasPlanet && _planetScenes[pilotIndex] == NULL)
+	if (_planetScenes[pilotIndex] == NULL)
 		_planetScenes[pilotIndex] = CreatePilotPlanetScene(pilotIndex, false);
+	_planetViewport->SetVisible(_planetScenes[pilotIndex] != NULL);
 
 	const bool hasVehicle = PilotHasVehicleModel(pilots[pilotIndex]);
 	_vehicleViewport->SetVisible(hasVehicle);
@@ -4335,7 +4444,7 @@ GamersFrame::GamersFrame(Menu* menu, RaceMenu* raceMenu, gui::Widget* parent):
 	_planetViewport = menu->CreateViewPort3d(root(), NULL, "", gui::ViewPort3d::msStatic, false, false);
 	_planetViewport->SetAlign(true);
 	_planetViewport->GetBox()->SetScale(D3DXVECTOR3(2.0f, 2.0f, 2.0f));
-	// Converted planet manifests normalize their largest extent to one unit.
+	// The home planet sphere is normalized to one unit in selection.
 	// This rotation-invariant cube keeps the preview fit and center fixed.
 	_planetViewport->SetFitAABB(AABB(D3DXVECTOR3(-1.05f, -1.05f, -1.05f),
 		D3DXVECTOR3(1.05f, 1.05f, 1.05f)));
@@ -4536,7 +4645,7 @@ void GamersFrame::OnAdjustLayout(const D3DXVECTOR2& vpSize)
 	LayoutPilotPlanetViewport();
 	// The vehicle preview sits on the center of the circular display platform,
 	// separate from the planet preview above it.
-	_vehicleViewportCenter = SelectionGuiPosition(scale, offsetX, offsetY, 590.0f, 365.0f);
+	_vehicleViewportCenter = SelectionGuiPosition(scale, offsetX, offsetY, 590.0f, 356.0f);
 	_vehicleViewportLayoutScale = scale;
 	LayoutPilotVehicleViewport();
 	// Keep both full source images at their original quad size; the foreground
@@ -4643,9 +4752,8 @@ void GamersFrame::LayoutPilotPlanetViewport()
 
 void GamersFrame::LayoutPilotVehicleViewport()
 {
-	const D3DXVECTOR2 size(cPilotVehicleViewportWidth * _vehicleViewportLayoutScale,
-		cPilotVehicleViewportHeight * _vehicleViewportLayoutScale);
-	_vehicleViewport->SetSize(size);
+	const float size = cPilotVehicleViewportSize * _vehicleViewportLayoutScale;
+	_vehicleViewport->SetSize(D3DXVECTOR2(size, size));
 	_vehicleViewport->SetPos(_vehicleViewportCenter);
 }
 
@@ -5454,7 +5562,7 @@ AngarFrame::AngarFrame(Menu* menu, RaceMenu* raceMenu, gui::Widget* parent): Men
 {
 	const D3DXCOLOR color = D3DXCOLOR(0xff76cef2);
 	const D3DXCOLOR color2 = D3DXCOLOR(214.0f, 214.0f, 214.0f, 255.0f)/255.0f;
-	const StringValue menuItemsStr[cMenuItemEnd] = {svBack};
+	const StringValue menuItemsStr[cMenuItemEnd] = {svBack, svNull};
 
 	StringValue strLabels[cLabelEnd] = {svNull, svNull, svNull};
 	std::string fontLabels[cLabelEnd] = {"Item", "Small", "VerySmallThink"};
@@ -5467,12 +5575,14 @@ AngarFrame::AngarFrame(Menu* menu, RaceMenu* raceMenu, gui::Widget* parent): Men
 
 	_planetGridBg = menu->CreateGrid(_bottomPanelBg, NULL, gui::Grid::gsHorizontal);
 	_planetGridBg->SetAlign(gui::Widget::waLeft);
+	_planetGridBg->hideInvisible(true);
 
 	_bottomPanel = menu->CreatePlane(_bottomPanelBg, this, "GUI\\bottomPanel6.png", true, IdentityVec2, gui::Material::bmTransparency);	
 	_bottomPanel->SetAlign(gui::Widget::waBottom);
 
 	_planetGrid = menu->CreateGrid(_bottomPanel, NULL, gui::Grid::gsHorizontal);
 	_planetGrid->SetAlign(gui::Widget::waLeft);
+	_planetGrid->hideInvisible(true);
 
 	_planetInfo = menu->CreatePlane(_bottomPanel, this, "GUI\\planetInfo.png", true, IdentityVec2, gui::Material::bmTransparency);	
 	_planetInfo->SetAlign(gui::Widget::waBottom);
@@ -5485,12 +5595,39 @@ AngarFrame::AngarFrame(Menu* menu, RaceMenu* raceMenu, gui::Widget* parent): Men
 	D3DXQUATERNION quat;
 	D3DXQuaternionRotationAxis(&quat, &ZVector, D3DX_PI/2.0f);
 	_planetBossCar->SetRot3dSpeed(quat);
+	_homePortrait = menu->CreatePlane(_planetInfo, NULL, "", false, IdentityVec2,
+		gui::Material::bmTransparency);
+	_homePortrait->GetMaterial().GetSampler().SetFiltering(graph::Sampler2d::sfLinear);
+	_homePortrait->SetEnabled(false);
+	_homePortrait->SetVisible(false);
+	_homePreviewCar = menu->CreateViewPort3d(_planetInfo, NULL, "", gui::ViewPort3d::msAnim);
+	_homePreviewCar->SetRot3dSpeed(_planetBossCar->GetRot3dSpeed());
+	_homePreviewCar->SetAlign(true);
+	// The selected model supplies a rotation-safe fit after loading.
+	_homePreviewCar->SetEnabled(false);
+	_homePreviewCar->SetVisible(false);
 
 	for (int i = 0; i < cMenuItemEnd; ++i)
 	{
 		_menuItems[i] = _raceMenu->CreateMenuButton2(menuItemsStr[i], root(), color2, this);
 		_menuItems[i]->SetAlign(gui::Widget::waLeftTop);
 	}
+
+	_menuItems[miDebutRetry]->SetText("TENTAR ESTREIA");
+	_menuItems[miDebutRetry]->SetSize(D3DXVECTOR2(322.0f, _menuItems[miDebutRetry]->GetSize().y));
+	_menuItems[miDebutRetry]->SetVisible(false);
+
+	for (int direction = 0; direction < 2; ++direction)
+	{
+		_pageButtons[direction] = _raceMenu->CreateArrow(root(), this);
+		_pageButtons[direction]->SetRot(direction == 0 ? 0.0f : D3DX_PI);
+		_pageButtons[direction]->GetFon()->SetColor(D3DXCOLOR(0xffffc54a));
+		_pageButtons[direction]->GetSel()->SetColor(D3DXCOLOR(0xffffe6a3));
+		_pageButtons[direction]->SetVisible(false);
+	}
+	_pageLabel = menu->CreateLabel("", root(), "Small", NullVec2,
+		gui::Text::haCenter, gui::Text::vaCenter, clrWhite);
+	_pageLabel->SetVisible(false);
 
 	gui::Widget* labelsParent[cLabelEnd] = {_planetInfo, _planetInfo, _planetInfo};
 	for (int i = 0; i < cLabelEnd; ++i)
@@ -5502,6 +5639,7 @@ AngarFrame::AngarFrame(Menu* menu, RaceMenu* raceMenu, gui::Widget* parent): Men
 
 AngarFrame::~AngarFrame()
 {
+	ShowHomePreview(NULL);
 	menu()->UnregUser(this);
 	menu()->UnregNavElements(_menuItems[miExit]);
 
@@ -5511,92 +5649,266 @@ AngarFrame::~AngarFrame()
 	for (int i = 0; i < cLabelEnd; ++i)
 		menu()->ReleaseWidget(_labels[i]);
 
+	for (gui::Button* button : _pageButtons)
+		menu()->ReleaseWidget(button);
+	menu()->ReleaseWidget(_pageLabel);
 	menu()->ReleaseWidget(_bottomPanelBg);
 }
 
-AngarFrame::PlanetBox& AngarFrame::AddPlanet(Planet* planet, int index)
+namespace
 {
+const char* HomePlanetName(const PilotProfile& pilot)
+{
+	const auto& id = pilot.originId;
+	if (id == "voltaris") return "Voltaris";
+	if (id == "nyra-7") return "Nyra-7";
+	if (id == "thorgar") return "Thorgar";
+	if (id == "kaelith") return "Kaelith";
+	if (id == "solkar") return "Solkar";
+	if (id == "noctis-prime") return "Noctis Prime";
+	if (id == "eclipsis") return "Eclipsis";
+	if (id == "drakoryn") return "Drakoryn";
+	if (id == "tidaris") return "Tidaris";
+	return id.c_str();
+}
+}
+
+void AngarFrame::ShowHomePreview(const PilotProfile* pilot)
+{
+	if (_homePreviewPilot == pilot)
+		return;
+
+	_homePreviewPilot = pilot;
+	delete _homePreview;
+	_homePreview = NULL;
+	_homePreviewCar->GetBox()->DeleteChildren();
+	_homePreviewCar->SetVisible(false);
+	_homePortrait->GetMaterial().GetSampler().SetTex(NULL);
+	_homePortrait->SetVisible(false);
+	if (!pilot)
+		return;
+
+	if (graph::Tex2DResource* portrait = GetCampaignPilotPortrait(menu(), *pilot))
+	{
+		_homePortrait->GetMaterial().GetSampler().SetTex(portrait);
+		_homePortrait->SetSize(menu()->StretchImage(_homePortrait->GetMaterial(),
+			D3DXVECTOR2(96.0f, 96.0f), true, false, true, false));
+		_homePortrait->SetVisible(true);
+	}
+	else
+		LSL_LOG("No home planet portrait for " + pilot->id);
+
+	if (!PilotHasVehicleModel(*pilot))
+		return;
+	try
+	{
+		_homePreview = LoadPilotPreviewScene(menu(), _homePreviewCar, *pilot, true, false);
+		if (_homePreview)
+		{
+			// Imported previews are Y-up. Convert to the original car viewer's
+			// Z-up frame and leave the camera and spin to ViewPort3d, like bosses.
+			D3DXQUATERNION toNative;
+			D3DXQuaternionRotationAxis(&toNative, &XVector, D3DX_PI / 2.0f);
+			_homePreview->sceneRoot->SetRot(toNative);
+			_homePreviewCar->GetBox()->SetRot(_planetBossCar->GetBox()->GetRot());
+
+			const AABB bounds = _homePreview->spinRoot->GetLocalAABB(true);
+			const D3DXVECTOR3 sizes = bounds.GetSizes();
+			const float diagonal = D3DXVec3Length(&sizes);
+			if (diagonal > 0.0f && std::isfinite(diagonal))
+			{
+				// Use the original viewport's diagonal fit, with a fixed safe
+				// inset through the full spin instead of the previous generic cube.
+				const float halfFit = diagonal / (2.0f * std::sqrt(3.0f) * 0.95f);
+				const D3DXVECTOR3 half(halfFit, halfFit, halfFit);
+				_homePreview->transformRoot->SetPos(
+					_homePreview->transformRoot->GetPos() - bounds.GetCenter());
+				_homePreviewCar->SetFitAABB(AABB(NullVector - half, half));
+			}
+			_homePreviewCar->SetVisible(true);
+		}
+	}
+	catch (const std::exception& error)
+	{
+		// A missing/corrupt preview must never break browsing or select another pilot's car.
+		_homePreviewCar->GetBox()->DeleteChildren();
+		LSL_LOG(std::string("Could not load home planet vehicle for ") + pilot->id + ": " + error.what());
+	}
+}
+
+bool AngarFrame::UsesHomeCatalog() const
+{
+	return menu()->IsCampaign() && !menu()->IsNetGame() && player() && player()->GetPilotProfile();
+}
+
+bool AngarFrame::HomeOnly() const
+{
+	if (!UsesHomeCatalog())
+		return false;
+	const Race* race = menu()->GetRace();
+	if (race->IsCampaignDebutPending())
+		return true;
+	if (race->IsCampaignDebutCompleted() && race->HasConfiguredCampaignDebut())
+		return false;
+	// Present the home first during the initial championship slot. Other
+	// pilots keep their native Race Hub flow; a preview cannot start a track.
+	return tournament().GetCurPlanetIndex() == 0 && tournament().GetCurTrackIndex() == 0
+		&& tournament().GetCurPlanet().GetPass() <= 1 && !race->GetPlanetChampion();
+}
+
+bool AngarFrame::CanActOnPlanet(const PlanetBox& box) const
+{
+	if (menu()->IsNetGame() && net()->isClient())
+		return false;
 	Race* race = menu()->GetRace();
-	PlanetBox* box = (unsigned)index < _planets.size() ? &(_planets[index]) : NULL;
+	if (box.home)
+		return box.home == player()->GetPilotProfile() && race->CanBeginCampaignDebut(box.home);
+	if (HomeOnly())
+		return false;
+	if (!UsesHomeCatalog())
+		return true; // Preserve the original non-campaign and network menu.
+	return box.original == &tournament().GetCurPlanet()
+		|| (race->GetPlanetChampion() && box.original == tournament().GetNextPlanet());
+}
+
+AngarFrame::PlanetBox& AngarFrame::AddPlanet(Planet* planet, const PilotProfile* home, int index)
+{
+	PlanetBox* box = static_cast<unsigned>(index) < _planets.size() ? &_planets[index] : NULL;
+	graph::IndexedVBMesh* mesh = planet ? planet->GetMesh() : GetMesh(cHomePlanetMesh);
+	graph::Tex2DResource* texture = planet ? planet->GetTexture() : NULL;
+	if (home)
+	{
+		texture = GetHomePlanetTexture(menu(), *home);
+		if (!texture)
+			texture = GetTexture(home->legacyPlanetTexture.empty() ? "GUI\\earth.dds" : home->legacyPlanetTexture);
+	}
 
 	if (box == NULL)
 	{
 		_planets.push_back(PlanetBox());
 		box = &_planets.back();
-
-		box->viewport = menu()->CreateMesh3dBox(_planetGrid, this, planet->GetMesh(), planet->GetTexture(), gui::ViewPort3d::msStatic, Menu::ssButton5);
+		box->viewport = menu()->CreateMesh3dBox(_planetGrid, this, mesh, texture, gui::ViewPort3d::msStatic, Menu::ssButton5);
 		D3DXQUATERNION quat;
 		D3DXQuaternionRotationAxis(&quat, &ZVector, D3DX_PI/24.0f);
 		box->viewport->SetRot3dSpeed(quat);
 		D3DXQuaternionRotationAxis(&quat, &XVector, D3DX_PI/2.0f);
 		box->viewport->GetBox()->SetRot(quat);
 		box->viewport->SetSize(D3DXVECTOR2(180.0f, 180.0f));
-		gui::Mesh3d* mesh3d = static_cast<gui::Mesh3d*>(box->viewport->GetBox()->GetChildren().front());
-		mesh3d->GetMaterial()->GetSampler().SetFiltering(graph::BaseSampler::sfAnisotropic);
+		gui::Mesh3d* display = static_cast<gui::Mesh3d*>(box->viewport->GetBox()->GetChildren().front());
+		display->GetMaterial()->GetSampler().SetFiltering(graph::BaseSampler::sfAnisotropic);
+		box->caption = menu()->CreateLabel("", box->viewport, "VerySmall", D3DXVECTOR2(188.0f, 22.0f),
+			gui::Text::haCenter, gui::Text::vaCenter, clrWhite);
+		box->caption->SetEnabled(false);
+		box->caption->SetPos(D3DXVECTOR2(0.0f, 61.0f));
+		box->status = menu()->CreateLabel("", box->viewport, "VerySmall", D3DXVECTOR2(188.0f, 20.0f),
+			gui::Text::haCenter, gui::Text::vaCenter, D3DXCOLOR(0xffffd56a));
+		box->status->SetEnabled(false);
+		box->status->SetPos(D3DXVECTOR2(0.0f, 82.0f));
 
 		box->slot = menu()->CreateMenuButton(svNull, "Item", "GUI\\doorSlot.png", "GUI\\doorSlotSel.png", _planetGridBg, this, IdentityVec2, gui::Button::bsSelAnim, clrWhite);
-
 		box->slotClip = menu()->CreateDummy(box->slot, NULL);
 		box->slotClip->SetFlag(gui::Widget::wfClientClip, true);
 		box->slotClip->SetSize(box->slot->GetSize() - D3DXVECTOR2(8.0f, 8.0f));
-
 		box->doorDown = menu()->CreatePlane(box->slotClip, NULL, "GUI\\doorDown.png", true, IdentityVec2, gui::Material::bmTransparency);
 		box->doorDown->SetAlign(gui::Widget::waTop);
-
-		box->doorUp = menu()->CreatePlane(box->slotClip, NULL, "GUI\\doorUp.png", true, IdentityVec2, gui::Material::bmTransparency);			
+		box->doorUp = menu()->CreatePlane(box->slotClip, NULL, "GUI\\doorUp.png", true, IdentityVec2, gui::Material::bmTransparency);
 		box->doorUp->SetAlign(gui::Widget::waBottom);
 	}
-
-	if ((planet->GetState() == Planet::psOpen) || (race->GetPlanetChampion() && tournament().GetNextPlanet() == planet))
+	else if (box->original != planet || box->home != home)
 	{
-		box->slot->SetText(GetString(svOpen));
-	}	
-	else if (planet->GetState() == Planet::psClosed)
-	{
-		box->slot->SetText(lsl::StrFmt(GetString(svRequestPoints).c_str(), planet->GetRequestPoints(planet->GetPass())));
+		gui::Mesh3d* display = static_cast<gui::Mesh3d*>(box->viewport->GetBox()->GetChildren().front());
+		display->SetMesh(mesh);
+		display->GetMaterial()->GetSampler().SetTex(texture);
 	}
-	else if (planet->GetState() == Planet::psUnavailable)
-	{
-		if (race->IsCampaign() && tournament().GetNextPlanet() == planet)
-			box->slot->SetText(GetString(svUnavailableTitulA));
-		else // if (race->IsCampaign())
-			box->slot->SetText(GetString(svClosed));
-		//else
-		//	box->slot->SetText(GetString(svUnavailable));
-	}
-	else if (planet->GetState() == Planet::psCompleted)
-	{
-		box->slot->SetText(GetString(svCompleted));
-	}		
 
+	box->original = planet;
+	box->home = home;
+	box->caption->SetText(home ? HomePlanetName(*home) : GetString(planet->GetName()));
+	box->caption->SetVisible(UsesHomeCatalog());
 	return *box;
 }
 
 void AngarFrame::UpdatePlanets()
 {
-	unsigned index = 0;
+	int index = 0;
+	const PilotProfile* pilot = UsesHomeCatalog() ? player()->GetPilotProfile() : NULL;
+	if (pilot)
+		AddPlanet(NULL, pilot, index++);
 
-	for (Tournament::Planets::const_iterator iter = tournament().GetPlanets().begin(); iter != tournament().GetPlanets().end(); ++iter, ++index)
+	for (Planet* planet : tournament().GetPlanets())
+		AddPlanet(planet, NULL, index++);
+
+	if (pilot)
+		for (const PilotProfile& other : GetPilotCatalog())
+			if (pilot != &other)
+				AddPlanet(NULL, &other, index++);
+
+	for (size_t i = index; i < _planets.size(); ++i)
 	{
-		AddPlanet(*iter, index);
+		menu()->ReleaseWidget(_planets[i].slot);
+		menu()->ReleaseWidget(_planets[i].viewport);
 	}
-
-	if (index < _planets.size())
-	{
-		for (unsigned i = index; i < _planets.size(); ++i)
-		{	
-			menu()->ReleaseWidget(_planets[i].slot);
-			menu()->ReleaseWidget(_planets[i].viewport);
-		}
-
-		_planets.erase(_planets.begin() + index, _planets.end());
-	}
-
+	_planets.resize(index);
 	_planetGrid->cellSize(D3DXVECTOR2(224.0f, 130.0f));
-	_planetGrid->Reposition();
-
 	_planetGridBg->cellSize(_planetGrid->cellSize());
-	_planetGridBg->Reposition();
+}
+
+int AngarFrame::PageCount() const
+{
+	return std::max(1, (static_cast<int>(_planets.size()) + cPlanetsPerPage - 1) / cPlanetsPerPage);
+}
+
+void AngarFrame::ShowPage(int page)
+{
+	if (page < 0 || page >= PageCount() || page == _page)
+		return;
+	const int nextIndex = page * cPlanetsPerPage;
+	_page = page;
+	SelectPlanet(nextIndex);
+	RegisterPlanetNavigation();
+	_planets[nextIndex].viewport->SetFocused(true, true);
+}
+
+void AngarFrame::RegisterPlanetNavigation()
+{
+	lsl::Vector<Menu::NavElement> elements;
+	const int begin = _page * cPlanetsPerPage;
+	const int end = std::min(static_cast<int>(_planets.size()), begin + cPlanetsPerPage);
+	gui::Widget* back = _menuItems[miExit];
+	gui::Widget* retry = _menuItems[miDebutRetry]->GetVisible() ? _menuItems[miDebutRetry] : back;
+	gui::Widget* previousPage = _page > 0 ? _pageButtons[0] : NULL;
+	gui::Widget* nextPage = _page + 1 < PageCount() ? _pageButtons[1] : NULL;
+	gui::Widget* first = begin < end ? _planets[begin].viewport : back;
+	gui::Widget* last = begin < end ? _planets[end - 1].viewport : back;
+
+	for (int i = begin; i < end; ++i)
+	{
+		gui::Widget* left = i > begin ? _planets[i - 1].viewport : (previousPage ? previousPage : last);
+		gui::Widget* right = i + 1 < end ? _planets[i + 1].viewport : (nextPage ? nextPage : first);
+		Menu::NavElement view = {_planets[i].viewport, {left, right, retry, _planets[i].slot}, {cVirtualKeyEnd, cVirtualKeyEnd}};
+		Menu::NavElement action = {_planets[i].slot, {left, right, _planets[i].viewport, back}, {cVirtualKeyEnd, cVirtualKeyEnd}};
+		elements.push_back(view);
+		elements.push_back(action);
+	}
+
+	Menu::NavElement exit = {back, {NULL, retry, first, first}, {vkBack, cVirtualKeyEnd}};
+	elements.push_back(exit);
+	if (retry != back)
+	{
+		Menu::NavElement retryNav = {retry, {back, NULL, back, first}, {cVirtualKeyEnd, cVirtualKeyEnd}};
+		elements.push_back(retryNav);
+	}
+	if (previousPage)
+	{
+		Menu::NavElement prev = {previousPage, {back, nextPage ? nextPage : first, back, first}, {cVirtualKeyEnd, cVirtualKeyEnd}};
+		elements.push_back(prev);
+	}
+	if (nextPage)
+	{
+		Menu::NavElement next = {nextPage, {previousPage ? previousPage : first, back, back, last}, {cVirtualKeyEnd, cVirtualKeyEnd}};
+		elements.push_back(next);
+	}
+	menu()->SetNavElements(back, true, &elements[0], elements.size());
 }
 
 void AngarFrame::SelectPlanet(int index)
@@ -5644,87 +5956,89 @@ void AngarFrame::ShowAccept(const std::string& message, gui::Widget* sender, con
 
 void AngarFrame::OnShow(bool value)
 {
-	if (value)
+	if (!value)
 	{
-		bool selectCurPlanet = menu()->GetRace()->GetPlanetChampion() && tournament().GetNextPlanet() != NULL;
-
-		if (selectCurPlanet)
-			_planetIndex = tournament().GetCurPlanetIndex() + 1;
-		else
-			_planetIndex = -1;
-
-		_planetPrevIndex = -1;
-		_doorTime = -1.0f;
-
-		UpdatePlanets();
-
-		lsl::Vector<Menu::NavElement> navElements;
-		unsigned count = _planets.size();
-
-		for (unsigned i = 0; i < count; ++i)
-		{
-			PlanetBox planetBox = _planets[i];
-
-			if (i + 1 == count)
-			{
-				if (count >= 2)
-				{
-					Menu::NavElement navElement = {_planets[0].viewport, {_planets[i].viewport, _planets[1].viewport, _menuItems[miExit], _menuItems[miExit]}, {cVirtualKeyEnd, cVirtualKeyEnd}};
-					navElements.push_back(navElement);
-
-					Menu::NavElement navElement2 = {_planets[0].slot, {_planets[i].viewport, _planets[1].viewport, _menuItems[miExit], _menuItems[miExit]}, {cVirtualKeyEnd, cVirtualKeyEnd}};
-					navElements.push_back(navElement2);
-				}
-
-				{
-					Menu::NavElement navElement = {_planets[i].viewport, {count >= 2 ? _planets[i - 1].viewport : NULL, count >= 2 ? _planets[0].viewport : NULL, _menuItems[miExit], _menuItems[miExit]}, {cVirtualKeyEnd, cVirtualKeyEnd}};
-					navElements.push_back(navElement);
-
-					Menu::NavElement navElement2 = {_planets[i].slot, {count >= 2 ? _planets[i - 1].viewport : NULL, count >= 2 ? _planets[0].viewport : NULL, _menuItems[miExit], _menuItems[miExit]}, {cVirtualKeyEnd, cVirtualKeyEnd}};
-					navElements.push_back(navElement2);
-				}
-			}
-
-			if (i >= 2)
-			{
-				Menu::NavElement navElement = {_planets[i - 1].viewport, {_planets[i - 2].viewport, _planets[i].viewport, _menuItems[miExit], _menuItems[miExit]}, {cVirtualKeyEnd, cVirtualKeyEnd}};
-				navElements.push_back(navElement);
-
-				Menu::NavElement navElement2 = {_planets[i - 1].slot, {_planets[i - 2].viewport, _planets[i].viewport, _menuItems[miExit], _menuItems[miExit]}, {cVirtualKeyEnd, cVirtualKeyEnd}};
-				navElements.push_back(navElement2);
-			}
-		}
-
-		{
-			Menu::NavElement navElement = {_menuItems[miExit], {NULL, NULL, _planets[0].viewport, _planets[0].viewport}, {vkBack, cVirtualKeyEnd}};
-			navElements.push_back(navElement);
-		}
-
-		menu()->SetNavElements(_menuItems[miExit], true, &navElements[0], navElements.size());
-
-		if (selectCurPlanet)
-			_planets[_planetIndex].slot->SetFocused(true, true);
-
-		menu()->RegUser(this);
-	}
-	else
-	{
+		ShowHomePreview(NULL);
 		menu()->UnregUser(this);
-
 		menu()->UnregNavElements(_menuItems[miExit]);
+		return;
 	}
+
+	const bool retry = menu()->GetRace()->CanRetryCampaignDebut();
+	_menuItems[miDebutRetry]->SetVisible(retry);
+	_menuItems[miDebutRetry]->SetEnabled(retry);
+	_planetIndex = -1;
+	_planetPrevIndex = -1;
+	_doorTime = -1.0f;
+	_page = 0;
+	UpdatePlanets();
+
+	if (HomeOnly() && !_planets.empty())
+		_planetIndex = 0;
+	else if (menu()->GetRace()->GetPlanetChampion())
+	{
+		const Planet* next = tournament().GetNextPlanet();
+		for (size_t i = 0; next && i < _planets.size(); ++i)
+			if (_planets[i].original == next)
+			{
+				_planetIndex = static_cast<int>(i);
+				break;
+			}
+	}
+	else if (UsesHomeCatalog())
+	{
+		// Preserve the original first boss and current campaign destination
+		// after the initial gate, not a route to a preview-only home.
+		for (size_t i = 0; i < _planets.size(); ++i)
+			if (_planets[i].original == &tournament().GetCurPlanet())
+			{
+				_planetIndex = static_cast<int>(i);
+				break;
+			}
+	}
+
+	if (_planetIndex >= 0)
+		_page = _planetIndex / cPlanetsPerPage;
+
+	OnInvalidate();
+	RegisterPlanetNavigation();
+	if (_planetIndex >= 0)
+	{
+		auto& selected = _planets[_planetIndex];
+		if (selected.slot->GetEnabled())
+			selected.slot->SetFocused(true, true);
+		else
+			selected.viewport->SetFocused(true, true);
+	}
+	menu()->RegUser(this);
 }
 
 void AngarFrame::OnAdjustLayout(const D3DXVECTOR2& vpSize)
 {
-	_bottomPanelBg->SetPos(vpSize.x/2, vpSize.y - 20.0f);	
+	_bottomPanelBg->SetPos(vpSize.x/2, vpSize.y - 20.0f);
+	const float panelWidth = _bottomPanel->GetSize().x;
+	const float panelHeight = _bottomPanel->GetSize().y;
+	const float panelScale = UsesHomeCatalog()
+		? std::min(1.0f, vpSize.x / (panelWidth + 132.0f)) : 1.0f;
+	_bottomPanelBg->SetScale(panelScale, panelScale);
+	const float arrowEdge = panelWidth * panelScale * 0.5f + 31.0f;
+	const float arrowY = vpSize.y - 20.0f - panelHeight * panelScale * 0.5f;
+	for (int i = 0; i < 2; ++i)
+	{
+		_pageButtons[i]->SetSize(D3DXVECTOR2(34.0f, 52.0f));
+		_pageButtons[i]->SetSelSize(_pageButtons[i]->GetSize());
+		_pageButtons[i]->SetPos(D3DXVECTOR2(vpSize.x * 0.5f + (i == 0 ? -arrowEdge : arrowEdge), arrowY));
+	}
+	_pageLabel->SetSize(D3DXVECTOR2(64.0f, 30.0f));
+	_pageLabel->SetPos(D3DXVECTOR2(vpSize.x - 51.0f, 52.0f));
 	_planetGrid->SetPos(D3DXVECTOR2(-_bottomPanel->GetSize().x/2 + 35.0f, -_bottomPanel->GetSize().y/2));
 	_planetGridBg->SetPos(_planetGrid->GetPos() + D3DXVECTOR2(0.0f, -124.0f));
 
 	if (_planetIndex != -1)
 	{
 		D3DXVECTOR2 pos = _planets[_planetIndex].slot->GetPos() + D3DXVECTOR2(0.0f, -37.0f) + _planetGridBg->GetPos();
-		pos.x = lsl::ClampValue(pos.x, -vpSize.x/2 + _planetInfo->GetSize().x/2, -vpSize.x/2 + vpSize.x - _planetInfo->GetSize().x/2);
+		const float halfView = vpSize.x / (2.0f * panelScale);
+		pos.x = lsl::ClampValue(pos.x, -halfView + _planetInfo->GetSize().x/2, halfView - _planetInfo->GetSize().x/2);
 		_planetInfo->SetPos(pos);
 	}
 	_planetInfoClose->SetPos(D3DXVECTOR2(180.0f, -265.0f));
@@ -5732,6 +6046,9 @@ void AngarFrame::OnAdjustLayout(const D3DXVECTOR2& vpSize)
 
 	_planetBossCar->SetPos(D3DXVECTOR2(107.0f, -78.0f));
 	_planetBossCar->SetSize(D3DXVECTOR2(110.0f, 110.0f));
+	_homePortrait->SetPos(D3DXVECTOR2(107.0f, -191.0f));
+	_homePreviewCar->SetPos(D3DXVECTOR2(107.0f, -78.0f));
+	_homePreviewCar->SetSize(_planetBossCar->GetSize());
 
 	_labels[mlPlanetName]->SetPos(D3DXVECTOR2(0, -269.0f));
 	_labels[mlBossName]->SetPos(D3DXVECTOR2(-60.0f, -238.0f));
@@ -5744,41 +6061,130 @@ void AngarFrame::OnAdjustLayout(const D3DXVECTOR2& vpSize)
 
 void AngarFrame::OnInvalidate()
 {
-	if (_planetIndex != -1)
+	const int begin = _page * cPlanetsPerPage;
+	const int end = begin + cPlanetsPerPage;
+	const bool homeOnly = HomeOnly();
+	const bool homeCatalog = UsesHomeCatalog();
+	const bool paged = PageCount() > 1;
+	_pageLabel->SetVisible(paged);
+	if (paged)
+		_pageLabel->SetText(lsl::StrFmt("%d / %d", _page + 1, PageCount()));
+	_pageButtons[0]->SetVisible(paged);
+	_pageButtons[1]->SetVisible(paged);
+	menu()->SetButtonEnabled(_pageButtons[0], _page > 0);
+	menu()->SetButtonEnabled(_pageButtons[1], _page + 1 < PageCount());
+
+	for (int index = 0; index < static_cast<int>(_planets.size()); ++index)
 	{
-		Planet* planet = tournament().GetPlanet(_planetIndex);	
-
-		_planetInfo->SetVisible(true);
-
-		_planetBoss->GetMaterial().GetSampler().SetTex(planet->GetBoss().photo);
-		_planetBoss->SetSize(menu()->StretchImage(_planetBoss->GetMaterial(), D3DXVECTOR2(110.0f, 85.0f), true, false, true, false));
-
-		if (planet->GetBoss().cars.size() > 0)
-			_raceMenu->CreateCar(_planetBossCar, garage().FindCar(planet->GetBoss().cars.front().record), clrWhite, NULL);
-		else
-			_raceMenu->CreateCar(_planetBossCar, NULL);
-
-		_labels[mlPlanetName]->SetText(GetString(planet->GetName()));
-		_labels[mlBossName]->SetText(GetString(planet->GetBoss().name));
-		_labels[mlBossInfo]->SetText(GetString(planet->GetInfo()));
-	}
-	else
-		_planetInfo->SetVisible(false);
-
-	for (unsigned index = 0; index < _planets.size(); ++index)
-	{
-		PlanetBox& box = _planets[index];
-
-		box.viewport->SetStyle(index == _planetIndex ? gui::ViewPort3d::msAnim : gui::ViewPort3d::msMouseOverAnim);
-		box.slot->SetEnabled(index == _planetIndex && !(menu()->IsNetGame() && net()->isClient()));
+		auto& box = _planets[index];
+		const bool onPage = index >= begin && index < end;
+		const bool selected = index == _planetIndex;
+		const bool canAct = CanActOnPlanet(box);
+		const bool ownHome = box.home && box.home == player()->GetPilotProfile();
+		box.viewport->SetVisible(onPage);
+		box.caption->SetVisible(homeCatalog);
+		box.status->SetVisible(homeCatalog);
+		box.slot->SetVisible(onPage);
+		box.viewport->SetStyle(selected ? gui::ViewPort3d::msAnim : gui::ViewPort3d::msMouseOverAnim);
+		box.slot->SetEnabled(onPage && selected && canAct);
 		if (!box.slot->GetEnabled())
 			box.slot->SetFocused(false, true);
-		SetDoorPos(box, index == _planetIndex ? 1.0f : 0.0f);
+		SetDoorPos(box, selected && canAct ? 1.0f : 0.0f);
+
+		if (box.home)
+		{
+			box.slot->SetText(canAct && selected ? "INICIAR ESTREIA" : "");
+			box.status->SetText(!ownHome ? "TRANCADO" : canAct ? "ABERTO" : homeOnly ? "SEM PISTA" : "NATAL");
+		}
+		else
+		{
+			const Planet* planet = box.original;
+			if (homeOnly || (homeCatalog && !canAct))
+				box.slot->SetText(GetString(svClosed));
+			else if (planet->GetState() == Planet::psOpen || (menu()->GetRace()->GetPlanetChampion()
+				&& tournament().GetNextPlanet() == planet))
+				box.slot->SetText(GetString(svOpen));
+			else if (planet->GetState() == Planet::psClosed)
+				box.slot->SetText(lsl::StrFmt(GetString(svRequestPoints).c_str(), planet->GetRequestPoints(planet->GetPass())));
+			else if (planet->GetState() == Planet::psUnavailable)
+				box.slot->SetText(GetString(menu()->IsCampaign() && tournament().GetNextPlanet() == planet
+					? svUnavailableTitulA : svClosed));
+			else if (planet->GetState() == Planet::psCompleted)
+				box.slot->SetText(GetString(svCompleted));
+			box.status->SetText(canAct ? GetString(svOpen) : "TRANCADO");
+		}
+	}
+	_planetGrid->Reposition();
+	_planetGridBg->Reposition();
+
+	_planetInfo->SetVisible(_planetIndex >= begin && _planetIndex < end && _planetIndex < static_cast<int>(_planets.size()));
+	if (!_planetInfo->GetVisible())
+	{
+		ShowHomePreview(NULL);
+		return;
+	}
+	const PlanetBox& box = _planets[_planetIndex];
+	ShowHomePreview(box.home);
+	_labels[mlBossInfo]->SetSize(box.home ? 204.0f : 225.0f, 200.0f);
+	// Original boss previews are read-only, independent of whether a race can be started.
+	_planetBoss->SetVisible(false);
+	_planetBossCar->SetVisible(false);
+	if (box.home)
+	{
+		const bool ownHome = box.home == player()->GetPilotProfile();
+		_labels[mlPlanetName]->SetText(HomePlanetName(*box.home));
+		const bool canStart = ownHome && CanActOnPlanet(box);
+		_labels[mlBossName]->SetText(!ownHome ? "TRANCADO" : canStart ? "ABERTO" : homeOnly ? "SEM PISTA" : "PLANETA NATAL");
+		std::string details = ownHome ? "Planeta natal de\n" + box.home->name + "." : "Somente para consulta.";
+		if (canStart)
+			details += "\n\nCorrida de estreia";
+		else if (ownHome && homeOnly)
+			details += "\n\nPista de estreia indisponivel.";
+		if (!_homePortrait->GetVisible())
+			details += "\nRetrato indisponivel.";
+		if (!_homePreview)
+			details += "\nCarro 3D indisponivel.";
+		_labels[mlBossInfo]->SetText(details);
+	}
+	else
+	{
+		Planet* planet = box.original;
+		_labels[mlPlanetName]->SetText(GetString(planet->GetName()));
+		_labels[mlBossName]->SetText(homeOnly ? "TRANCADO" : GetString(planet->GetBoss().name));
+		_labels[mlBossInfo]->SetText(homeOnly ? "Somente para consulta." : GetString(planet->GetInfo()));
+		const Planet::PlayerData& boss = planet->GetBoss();
+		_planetBoss->GetMaterial().GetSampler().SetTex(boss.photo);
+		if (boss.photo)
+		{
+			_planetBoss->SetSize(menu()->StretchImage(_planetBoss->GetMaterial(), D3DXVECTOR2(110.0f, 85.0f), true, false, true, false));
+			_planetBoss->SetVisible(true);
+		}
+		auto* bossCar = boss.cars.empty() ? NULL : garage().FindCar(boss.cars.front().record);
+		_raceMenu->CreateCar(_planetBossCar, bossCar, clrWhite, NULL);
+		_planetBossCar->SetVisible(bossCar != NULL);
 	}
 }
 
 bool AngarFrame::OnClick(gui::Widget* sender, const gui::MouseClick& mClick)
 {
+	for (int direction = 0; direction < 2; ++direction)
+		if (sender == _pageButtons[direction])
+		{
+			ShowPage(_page + (direction == 0 ? -1 : 1));
+			return true;
+		}
+
+	if (sender == _menuItems[miDebutRetry])
+	{
+		Race* race = menu()->GetRace();
+		if (race->CanRetryCampaignDebut() && race->BeginCampaignDebut())
+		{
+			_raceMenu->SetState(RaceMenu::msMain);
+			_raceMenu->QueueOfflineRaceStart();
+		}
+		return true;
+	}
+
 	if (sender == _menuItems[miExit])
 	{
 		if (menu()->GetRace()->GetPlanetChampion())
@@ -5799,6 +6205,8 @@ bool AngarFrame::OnClick(gui::Widget* sender, const gui::MouseClick& mClick)
 		if (menu()->GetAcceptResultYes())
 		{
 			Planet* planet = lsl::StaticCast<Planet*>(menu()->GetAcceptData());
+			if (!planet || HomeOnly())
+				return true;
 			bool newPlanet = planet->GetState() == Planet::psClosed || planet->GetState() == Planet::psUnavailable;
 			menu()->ChangePlanet(planet);
 
@@ -5833,22 +6241,35 @@ bool AngarFrame::OnClick(gui::Widget* sender, const gui::MouseClick& mClick)
 
 	for (unsigned i = 0; i < _planets.size(); ++i)
 	{
-		PlanetBox planetBox = _planets[i]; 
+		const PlanetBox& planetBox = _planets[i];
 
 		if (sender == planetBox.viewport)
 		{
-			if (_planetIndex == i)
-				SelectPlanet(-1);
+			if (UsesHomeCatalog() || _planetIndex != static_cast<int>(i))
+				SelectPlanet(static_cast<int>(i));
 			else
-				SelectPlanet(i);
+				SelectPlanet(-1);
 			return true;
 		}
 
-		if (sender == planetBox.slot && i == _planetIndex)
+		if (sender == planetBox.slot && static_cast<int>(i) == _planetIndex)
 		{
-			Planet* planet = tournament().GetPlanet(i);
-			Race* race = menu()->GetRace();	
-			bool isCurrent = tournament().GetCurPlanetIndex() == i;
+			if (!CanActOnPlanet(planetBox))
+				return true;
+
+			if (planetBox.home)
+			{
+				if (menu()->GetRace()->BeginCampaignDebut(planetBox.home))
+				{
+					_raceMenu->SetState(RaceMenu::msMain);
+					_raceMenu->QueueOfflineRaceStart();
+				}
+				return true;
+			}
+
+			Planet* planet = planetBox.original;
+			Race* race = menu()->GetRace();
+			const bool isCurrent = &tournament().GetCurPlanet() == planet;
 
 			if (race->GetPlanetChampion())
 			{
@@ -5892,8 +6313,11 @@ void AngarFrame::OnFocusChanged(gui::Widget* sender)
 			if (sender == planetBox.viewport)
 			{
 				SelectPlanet(i);
-				planetBox.viewport->SetFocused(false);
-				planetBox.slot->SetFocused(true);
+				if (planetBox.slot->GetEnabled())
+				{
+					planetBox.viewport->SetFocused(false);
+					planetBox.slot->SetFocused(true);
+				}
 				return;
 			}
 		}
@@ -5923,9 +6347,9 @@ void AngarFrame::OnProgress(float deltaTime)
 		float alpha = lsl::ClampValue(_doorTime / 0.25f, 0.0f, 1.0f);
 		_doorTime += deltaTime;
 
-		if (_planetIndex != -1)
+		if (_planetIndex >= 0 && CanActOnPlanet(_planets[_planetIndex]))
 			SetDoorPos(_planets[_planetIndex], alpha);
-		if (_planetPrevIndex != -1)
+		if (_planetPrevIndex >= 0 && CanActOnPlanet(_planets[_planetPrevIndex]))
 			SetDoorPos(_planets[_planetPrevIndex], 1.0f - alpha);
 
 		if (alpha == 1.0f)
@@ -6254,6 +6678,143 @@ void AchievmentFrame::OnMouseLeave(gui::Widget* sender, bool wasReset)
 
 
 
+class OwnedCarsFrame: public MenuFrame
+{
+public:
+	OwnedCarsFrame(Menu* menu, RaceMenu* raceMenu, gui::Widget* parent)
+		: MenuFrame(menu, parent), _raceMenu(raceMenu)
+	{
+		_title = menu->CreateLabel("GARAGEM", root(), "Header", NullVec2,
+			gui::Text::haCenter, gui::Text::vaCenter, D3DXCOLOR(0xffffd84d));
+		_carName = menu->CreateLabel("", root(), "ShopName", NullVec2,
+			gui::Text::haCenter, gui::Text::vaCenter, clrWhite);
+		_count = menu->CreateLabel("", root(), "Small", NullVec2,
+			gui::Text::haCenter, gui::Text::vaCenter, D3DXCOLOR(0xfff2f2f2));
+		_back = CreateButton("VOLTAR");
+		_previous = CreateButton("<");
+		_next = CreateButton(">");
+	}
+
+	~OwnedCarsFrame()
+	{
+		menu()->UnregNavElements(_back);
+		root()->DeleteAllChildren();
+	}
+
+protected:
+	void OnShow(bool value) override
+	{
+		if (value)
+		{
+			_cars.clear();
+			_selected = 0;
+			const MapObjRec* current = player()->GetCar().record;
+			for (Garage::Car* car : garage().GetCars())
+			{
+				const MapObjRec* record = car->GetRecord();
+				if (!record || player()->GetCampaignCarOffer(*record) != CampaignCarOwnership::Offer::Owned)
+					continue;
+				if (record == current)
+					_selected = _cars.size();
+				_cars.push_back(car);
+			}
+			_raceMenu->carFrame()->SetCamStyle(CarFrame::csCar, false);
+		}
+		else
+		{
+			_cars.clear();
+		}
+
+		Menu::NavElement elements[] = {
+			{_back, {_previous, _next, _previous, _next}, {vkBack, cVirtualKeyEnd}},
+			{_previous, {_back, _next, _back, _back}, {cVirtualKeyEnd, cVirtualKeyEnd}},
+			{_next, {_previous, _back, _back, _back}, {cVirtualKeyEnd, cVirtualKeyEnd}}
+		};
+		menu()->SetNavElements(_back, value, elements, _cars.size() > 1 ? ARRAY_LENGTH(elements) : 1);
+	}
+
+	void OnInvalidate() override
+	{
+		Garage::Car* car = _cars.empty() ? NULL : _cars[_selected];
+		_raceMenu->carFrame()->SetCar(car, player()->GetColor());
+		_raceMenu->carFrame()->SetSlots(NULL, true);
+		const bool browse = _cars.size() > 1;
+		_previous->SetVisible(browse);
+		_next->SetVisible(browse);
+		if (!car)
+		{
+			_carName->SetText("NENHUM VEICULO ADQUIRIDO");
+			_count->SetText("");
+			return;
+		}
+
+		std::string name = car->GetRecord()->GetName();
+		for (char& c : name)
+			if (c >= 'a' && c <= 'z')
+				c = static_cast<char>(c - 'a' + 'A');
+		_carName->SetText(name);
+		_count->SetText(lsl::StrFmt("%u / %u", static_cast<unsigned>(_selected + 1),
+			static_cast<unsigned>(_cars.size())));
+	}
+
+	void OnAdjustLayout(const D3DXVECTOR2& vpSize) override
+	{
+		const float scale = std::min(vpSize.x / 1280.0f, vpSize.y / 720.0f);
+		const auto place = [scale](gui::Widget* widget, float x, float y, float w, float h) {
+			widget->SetPos(D3DXVECTOR2(x, y));
+			widget->SetSize(D3DXVECTOR2(w * scale, h * scale));
+		};
+		const float center = vpSize.x * 0.5f;
+		const float carLabelY = vpSize.y - 133.0f * scale;
+		place(_title, center, 64.0f * scale, 340.0f, 48.0f);
+		place(_carName, center, carLabelY, 310.0f, 48.0f);
+		place(_count, center, carLabelY + 35.0f * scale, 128.0f, 30.0f);
+		place(_previous, center - 183.0f * scale, carLabelY, 56.0f, 48.0f);
+		place(_next, center + 183.0f * scale, carLabelY, 56.0f, 48.0f);
+		place(_back, 111.0f * scale, vpSize.y - 86.0f * scale, 172.0f, 52.0f);
+		_previous->SetSelSize(_previous->GetSize());
+		_next->SetSelSize(_next->GetSize());
+		_back->SetSelSize(_back->GetSize());
+	}
+
+	bool OnClick(gui::Widget* sender, const gui::MouseClick&) override
+	{
+		if (sender == _back)
+		{
+			_raceMenu->SetState(RaceMenu::msMain);
+			return true;
+		}
+		if ((sender == _previous || sender == _next) && _cars.size() > 1)
+		{
+			const size_t count = _cars.size();
+			_selected = (_selected + (sender == _next ? 1 : count - 1)) % count;
+			Invalidate();
+			return true;
+		}
+		return false;
+	}
+
+private:
+	gui::Button* CreateButton(const char* text)
+	{
+		gui::Button* button = _raceMenu->CreateMenuButton2(svNull, root(), clrWhite, this);
+		button->SetText(text);
+		button->SetAnchor(gui::Widget::waNone);
+		button->SetAlign(gui::Widget::waNone);
+		return button;
+	}
+
+	RaceMenu* _raceMenu;
+	std::vector<Garage::Car*> _cars;
+	size_t _selected = 0;
+	gui::Label* _title;
+	gui::Label* _carName;
+	gui::Label* _count;
+	gui::Button* _back;
+	gui::Button* _previous;
+	gui::Button* _next;
+};
+
 RaceMainFrame::RaceMainFrame(Menu* menu, RaceMenu* raceMenu,
 	gui::Widget* parent): MenuFrame(menu, parent), _raceMenu(raceMenu),
 	_topHudBaseQa(NULL),
@@ -6500,6 +7061,11 @@ RaceMainFrame::RaceMainFrame(Menu* menu, RaceMenu* raceMenu,
 	_bottomMenuActionStates[1]->GetMaterial().SetColor(D3DXCOLOR(0xffffe6a3));
 	_bottomMenuActionStates[1]->SetVisible(false);
 
+	_ownedCarsAction = _raceMenu->CreateMenuButton2(svNull, root(), clrWhite, this);
+	_ownedCarsAction->SetText("GARAGEM");
+	_ownedCarsAction->SetAnchor(gui::Widget::waNone);
+	_ownedCarsAction->SetAlign(gui::Widget::waNone);
+
 	gui::Widget* labelsParent[cLabelEnd] = {
 		root(), root(), root(), root(), root(),
 		root(), root(), root()
@@ -6523,18 +7089,9 @@ RaceMainFrame::~RaceMainFrame()
 		menu()->ShowChat(false);
 
 	menu()->UnregNavElements(_menuItems[miStartRace]);
-	menu()->ReleaseWidget(_playerGrid);
-	if (_topHudBaseQa)
-		menu()->ReleaseWidget(_topHudBaseQa);
-	if (_playerPhotoFrameQa)
-		menu()->ReleaseWidget(_playerPhotoFrameQa);
-
-	for (int i = 0; i < cLabelEnd; ++i)
-		menu()->ReleaseWidget(_labels[i]);
-	menu()->ReleaseWidget(_bossPilotLabel);
-
-	menu()->ReleaseWidget(_bottomPanel);
-	menu()->ReleaseWidget(_topPanel);
+	// MenuFrame releases the root, but its widget destructor only detaches children.
+	// Release the HUD, including its 3D preview, while menu resources are alive.
+	root()->DeleteAllChildren();
 }
 
 void RaceMainFrame::RaceRady(bool ready)
@@ -6652,17 +7209,21 @@ void RaceMainFrame::OnShow(bool value)
 
 	//menu()->ActivateCtrlButtons(_menuItems, value);
 
+	const bool campaign = menu()->IsCampaign();
+	_ownedCarsAction->SetVisible(campaign);
 	Menu::NavElement elements[] = {
-		{_menuItems[miStartRace], {_menuItems[miExit], _menuItems[miWorkshop], NULL, NULL}, {cVirtualKeyEnd, cVirtualKeyEnd}},
+		{_menuItems[miStartRace], {_menuItems[miExit], _menuItems[miWorkshop], campaign ? _ownedCarsAction : NULL, NULL}, {cVirtualKeyEnd, cVirtualKeyEnd}},
 		{_menuItems[miWorkshop], {_menuItems[miStartRace], _menuItems[miGarage], NULL, NULL}, {cVirtualKeyEnd, cVirtualKeyEnd}},
 		{_menuItems[miGarage], {_menuItems[miWorkshop], _menuItems[miSpace], NULL, NULL}, {cVirtualKeyEnd, cVirtualKeyEnd}},
 		{_menuItems[miSpace], {_menuItems[miGarage], _menuItems[miAchivments], NULL, NULL}, {cVirtualKeyEnd, cVirtualKeyEnd}},
 		{_menuItems[miAchivments], {_menuItems[miSpace], _menuItems[miOptions], NULL, NULL}, {cVirtualKeyEnd, cVirtualKeyEnd}},
 		{_menuItems[miOptions], {_menuItems[miAchivments], _menuItems[miExit], NULL, NULL}, {cVirtualKeyEnd, cVirtualKeyEnd}},
-		{_menuItems[miExit], {_menuItems[miOptions], _menuItems[miStartRace], NULL, NULL}, {cVirtualKeyEnd, cVirtualKeyEnd}}
+		{_menuItems[miExit], {_menuItems[miOptions], _menuItems[miStartRace], NULL, NULL}, {cVirtualKeyEnd, cVirtualKeyEnd}},
+		{_ownedCarsAction, {NULL, NULL, NULL, _menuItems[miStartRace]}, {cVirtualKeyEnd, cVirtualKeyEnd}}
 	};
 
-	menu()->SetNavElements(_menuItems[miStartRace], value, elements, ARRAY_LENGTH(elements));
+	menu()->SetNavElements(_menuItems[miStartRace], value, elements,
+		ARRAY_LENGTH(elements) - (campaign ? 0 : 1));
 }
 
 void RaceMainFrame::UpdateCarStats()
@@ -6934,6 +7495,11 @@ void RaceMainFrame::OnAdjustLayout(const D3DXVECTOR2& vpSize)
 #endif
 	// The bleed remains part of the sprite; its visible edge stops above the taskbar.
 	const float bottomBleed = cBottomMenuBottomBleed * menuScaleY - bottomSafeInset;
+	const D3DXVECTOR2 garageActionSize(148.0f * shopFit, 44.0f * shopFit);
+	_ownedCarsAction->SetSize(garageActionSize);
+	_ownedCarsAction->SetSelSize(garageActionSize);
+	_ownedCarsAction->SetPos(D3DXVECTOR2(94.0f * shopFit,
+		vpSize.y - shopFooterHeight - bottomSafeInset - 30.0f * shopFit));
 	const D3DXVECTOR2 hudSize(
 		cBottomMenuCanvasWidth * menuScaleX,
 		cBottomMenuCanvasHeight * menuScaleY);
@@ -7146,8 +7712,21 @@ void RaceMainFrame::OnAdjustLayout(const D3DXVECTOR2& vpSize)
 	}
 	UpdateBottomMenuVisuals();
 
-	_photoImages[0]->SetSize(topHudSize(360.0f, 340.0f));
-	_photoImages[0]->SetPos(topHudPoint(290.0f, 315.0f));
+	if (menu()->IsCampaign() && !menu()->IsNetGame())
+	{
+		// The portrait ends before the two native text rows begin, at either
+		// HUD aspect scale and clears the signed-off inner metal bevel.
+		const D3DXVECTOR2 portraitLimit = topHudSize(270.0f, 324.0f);
+		const float side = std::min(portraitLimit.x, portraitLimit.y);
+		const D3DXVECTOR2 portraitSize(side, side);
+		_photoImages[0]->SetSize(portraitSize);
+		_photoImages[0]->SetPos(pixelAligned(topHudPoint(322.0f, 301.0f), portraitSize));
+	}
+	else
+	{
+		_photoImages[0]->SetSize(topHudSize(360.0f, 340.0f));
+		_photoImages[0]->SetPos(topHudPoint(290.0f, 315.0f));
+	}
 	_photoImages[1]->SetSize(topHudSize(360.0f, 340.0f));
 	_photoImages[1]->SetPos(topHudPoint(3825.0f, 315.0f));
 	_bossPilotLabel->SetSize(topHudSize(620.0f, 82.0f));
@@ -7224,7 +7803,9 @@ void RaceMainFrame::OnInvalidate()
 
 		if (i == miStartRace)
 		{
-			_menuItems[miStartRace]->Select(raceReady, true);
+			const bool debutPending = menu()->GetRace()->IsCampaignDebutPending();
+			_menuItems[miStartRace]->Select(raceReady || debutPending, true);
+			menu()->SetButtonEnabled(_menuItems[miStartRace], !debutPending);
 		}
 		else
 		{
@@ -7240,25 +7821,32 @@ void RaceMainFrame::OnInvalidate()
 	const size_t totalRaces = menu()->IsCampaign()
 		? tournament().GetCurPlanet().GetTracks().size()
 		: tournament().GetCurPlanet().GetTrackList().size();
-	_labels[mlTournamet]->SetText(
-		std::string("CAMPEONATO - DIVISÃO ") + divisionName);
+	const bool debutPending = menu()->GetRace()->IsCampaignDebutPending();
+	_labels[mlTournamet]->SetText(debutPending
+		? "CORRIDA DE ESTREIA"
+		: std::string("CAMPEONATO - DIVISÃO ") + divisionName);
 	_championValues[0]->SetText(menu()->FormatCurrency(player()->GetMoney()));
-	_championValues[1]->SetText(divisionName);
-	_championValues[2]->SetText(lsl::StrFmt("%u DE %u",
-		tournament().GetCurTrackIndex() + 1, static_cast<unsigned>(totalRaces)));
+	_championValues[1]->SetText(debutPending ? "" : divisionName);
+	_championValues[2]->SetText(debutPending
+		? "AGUARDANDO"
+		: lsl::StrFmt("%u DE %u",
+			tournament().GetCurTrackIndex() + 1, static_cast<unsigned>(totalRaces)));
 	_championValues[3]->SetText(""); // PONTUACAO is the section heading; ATUAL shows the value.
-	_championValues[4]->SetText(lsl::StrFmt("%d", requiredPoints));
-	_championValues[5]->SetText(lsl::StrFmt("%d", points));
+	_championValues[4]->SetText(debutPending ? "" : lsl::StrFmt("%d", requiredPoints));
+	_championValues[5]->SetText(debutPending ? "" : lsl::StrFmt("%d", points));
 
 	const std::string playerName = player()->GetName();
+	const bool offlineCampaign = menu()->IsCampaign() && !menu()->IsNetGame();
+	const PilotProfile* campaignPilot = offlineCampaign ? player()->GetPilotProfile() : NULL;
+	graph::Tex2DResource* playerPortrait = campaignPilot
+		? GetCampaignPilotPortrait(menu(), *campaignPilot) : player()->GetPhoto();
 	const bool hasPlayerPhoto = !playerName.empty() && playerName != "svNull"
-		&& player()->GetPhoto() != NULL;
+		&& playerPortrait != NULL;
 	const bool usePlayerCardAlphaQa = _playerCardAlphaQaEnabled
 		&& !_hudAtlasBaseQaEnabled
 		&& hasPlayerPhoto;
 	_photoImages[0]->SetVisible(hasPlayerPhoto);
-	if (hasPlayerPhoto)
-		_photoImages[0]->GetMaterial().GetSampler().SetTex(player()->GetPhoto());
+	_photoImages[0]->GetMaterial().GetSampler().SetTex(hasPlayerPhoto ? playerPortrait : NULL);
 	for (int i = 0; i < 4; ++i)
 		_topCardFrames[i]->SetVisible(!_hudAtlasBaseQaEnabled
 			&& !(i == 0 && usePlayerCardAlphaQa));
@@ -7268,8 +7856,8 @@ void RaceMainFrame::OnInvalidate()
 		_playerPhotoFrameQa->SetVisible(usePlayerCardAlphaQa);
 
 	const Planet::PlayerData boss = tournament().GetCurPlanet().GetBoss();
-	_photoImages[1]->SetVisible(boss.photo != NULL);
-	_photoImages[1]->GetMaterial().GetSampler().SetTex(boss.photo);
+	_photoImages[1]->SetVisible(!offlineCampaign && boss.photo != NULL);
+	_photoImages[1]->GetMaterial().GetSampler().SetTex(offlineCampaign ? NULL : boss.photo);
 	const std::string bossName = GetString(boss.name);
 	const bool hasBossName = !bossName.empty() && bossName != "svNull";
 	_bossPilotLabel->SetVisible(hasBossName);
@@ -7292,6 +7880,12 @@ void RaceMainFrame::OnInvalidate()
 
 bool RaceMainFrame::OnClick(gui::Widget* sender, const gui::MouseClick& mClick)
 {
+	if (sender == _ownedCarsAction && menu()->IsCampaign())
+	{
+		_raceMenu->SetState(RaceMenu::msOwnedCars);
+		return true;
+	}
+
 	if (sender == menu()->GetAcceptSender())
 	{
 		if (menu()->GetAcceptResultYes())
@@ -7342,6 +7936,12 @@ bool RaceMainFrame::OnClick(gui::Widget* sender, const gui::MouseClick& mClick)
 
 	if (sender == _menuItems[miStartRace] || sender == _startRaceAction)
 	{
+		if (menu()->GetRace()->IsCampaignDebutPending())
+		{
+			_raceMenu->SetState(RaceMenu::msAngar);
+			return true;
+		}
+
 		if (menu()->IsNetGame())
 		{
 			if (net()->isHost())
@@ -7445,6 +8045,7 @@ RaceMenu::RaceMenu(Menu* menu, gui::Widget* parent, Player* player): _menu(menu)
 	_spaceshipFrame = new SpaceshipFrame(menu, this, _root);
 	_mainFrame = new RaceMainFrame(menu, this, _root);
 	_garageFrame = new GarageFrame(menu, this, _root);
+	_ownedCarsFrame = new OwnedCarsFrame(menu, this, _root);
 	_workshopFrame = new WorkshopFrame(menu, this, _root);	
 	_gamers = new GamersFrame(menu, this, _root);
 	_angarFrame = new AngarFrame(menu, this, _root);
@@ -7466,6 +8067,7 @@ RaceMenu::~RaceMenu()
 	delete _angarFrame;
 	delete _gamers;
 	delete _workshopFrame;
+	delete _ownedCarsFrame;
 	delete _garageFrame;
 	delete _mainFrame;
 	delete _spaceshipFrame;
@@ -7478,7 +8080,7 @@ RaceMenu::~RaceMenu()
 
 void RaceMenu::ApplyState(State state)
 {
-	bool carVisible = state == msMain || state == msGarage || state == msWorkshop;
+	bool carVisible = state == msMain || state == msGarage || state == msWorkshop || state == msOwnedCars;
 	bool spaceshipVisible = state == msAngar;
 	
 	if (!carVisible)
@@ -7493,6 +8095,7 @@ void RaceMenu::ApplyState(State state)
 
 	_mainFrame->Show(state == msMain);
 	_garageFrame->Show(state == msGarage);
+	_ownedCarsFrame->Show(state == msOwnedCars);
 	_workshopFrame->Show(state == msWorkshop);
 	_gamers->Show(state == msGamers);
 	_angarFrame->Show(state == msAngar);
@@ -7700,6 +8303,7 @@ void RaceMenu::AdjustLayout(const D3DXVECTOR2& vpSize)
 	_spaceshipFrame->AdjustLayout(vpSize);
 	_mainFrame->AdjustLayout(vpSize);
 	_garageFrame->AdjustLayout(vpSize);
+	_ownedCarsFrame->AdjustLayout(vpSize);
 	_workshopFrame->AdjustLayout(vpSize);
 	_gamers->AdjustLayout(vpSize);
 	_angarFrame->AdjustLayout(vpSize);
@@ -7730,6 +8334,15 @@ void RaceMenu::UpdateStats(Garage::Car* car, Player* player, gui::ProgressBar* a
 
 void RaceMenu::OnProgress(float deltaTime)
 {
+	if (_menu->GetRace()->IsCampaignDebutPending()
+		&& !_menu->GetRace()->IsCampaignDebutInProgress()
+		&& _state == msMain && _lastState == cStateEnd)
+	{
+		_offlineRaceStartPending = false;
+		SetState(msAngar);
+		return;
+	}
+
 	// Do not tear down the Race Hub while the click is still being dispatched.
 	if (_offlineRaceStartPending)
 	{

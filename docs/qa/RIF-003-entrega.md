@@ -1,0 +1,20 @@
+# RIF-003 — patch para integração na candidata única
+
+**Estado:** corrigida no rascunho uma omissão de limpeza do Race Hub. O efeito sobre a falha de saída ainda depende do teste no executável integrado. A candidata fica fora da worktree autorizada para escrita; seus binários continuam sendo os anteriores.
+
+**Achado herdado (autoria não confirmada).** O evento Application Error 1000 do PID 19632, associado ao relatório `65d72f85-fcbd-4b46-b7f9-33ade4987a72`, e os símbolos locais da DLL `C68256E3` identificam a falha no destrutor de `gui::Mesh3d`, durante a liberação da malha. O `appLog` arquivado passa por `Terminate...` e pelas desativações gráficas, mas não chega a `Exit`. O evento não identifica a instância do widget.
+
+`RaceMainFrame` cria `_viewportCar` diretamente em `root()` e pode preenchê-lo com as malhas do carro do chefe. O destrutor anterior liberava uma lista parcial dos filhos e omitia esse viewport. `MenuFrame::~MenuFrame` libera a raiz via `gui::Manager::ReleaseWidget`; `Widget::~Widget` desanexa os filhos remanescentes com `ClearChildren`. Isso permite que a prévia sobreviva ao Hub, enquanto `World::Free` destrói o gerenciador de recursos antes do gerenciador gráfico. Esse defeito de vida útil é verificável no fonte; não há prova de que tenha sido a única causa da falha observada.
+
+**Mudança.** `RIF-003-saida-race-hub.patch` altera somente `RaceMainFrame::~RaceMainFrame` em `src/Rock3dGame/source/game/RaceMenu2.cpp`. Mantém a saída do chat e o cancelamento da navegação; em seguida usa `Widget::DeleteAllChildren()` para liberar a árvore efetivamente criada, inclusive a prévia, antes da destruição da raiz. Essa API já usa a liberação diferida da GUI durante callbacks. O impacto upstream no índice do rascunho foi `UNKNOWN`; o chamador `RaceMenu::~RaceMenu` foi confirmado no fonte por `delete _mainFrame`.
+
+**Validação local da Yen.** Os quatro fontes do ZIP coincidem com os hashes do manifesto e com a candidata. A análise sintática MSVC x86 (`cl /Zs`, definições de Release/PhysX 2.8.3) passou antes e depois, com os mesmos diagnósticos. Aplicação e reversão foram exercitadas em cópia; os bytes fora do destrutor permaneceram idênticos. O verificador de log rejeitou o caso histórico por código `0xC0000005` e ausência de `Exit`; passou por sete casos sintéticos de sucesso e falha. Isso testa o verificador, não o jogo.
+
+**Integração e reversão.** Usar apenas a raiz da candidata de QA, com processo fechado e perfil de teste preservado. SHA-256 esperado de `RaceMenu2.cpp` antes: `D15D92161F5194073B8912B349EE6EB5454215205B512416CB9F8A7F3E39C148`; depois: `45C9ABBEB46241810D09545EEDBD12054373C1B69AB28AF3CB1336B8567381AB`. Como o original tem finais de linha mistos, usar `git -c core.autocrlf=false apply --check <patch>` e depois `git -c core.autocrlf=false apply --whitespace=nowarn <patch>` nessa raiz. Para reverter, usar o mesmo comando com `-R` e conferir o hash original. Recompilar apenas nessa candidata, sem copiar binários para a instalação aprovada.
+
+### Regressão pendente — duas saídas independentes
+
+1. Registrar os hashes da candidata integrada. Em **1280×720**, abrir um perfil descartável pelo menu, entrar na loja pelo Hub e voltar. Conferir cadeado do Axel, compra normal de controle e anotar piloto, veículo equipado, saldo e progresso do perfil.
+2. Voltar ao menu principal e usar **Sair**. Registrar PID, horário, código de saída e log desta execução antes da reabertura. Exigir código zero, `Exit` após `Terminate...`, nenhum erro no jogo e nenhum evento Application Error 1000 ou WER 1001 correspondente ao processo. O fechamento da janela sozinho não conta.
+3. Reabrir **o mesmo perfil** e comparar os campos anotados. Repetir loja → Hub → menu → Sair em **1920×1080**, registrando o segundo processo. Reabrir novamente e conferir o estado. Manter o perfil arquivado de referência intacto.
+4. Para cada execução: `py -3.10 RIF-003-verificar-saida.py <appLog-arquivado> <codigo-do-processo> <1280x720-ou-1920x1080>`. O verificador lê apenas código e log; resolução ativa na loja, eventos do Windows e reabertura do perfil exigem evidências próprias.

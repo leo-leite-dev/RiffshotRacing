@@ -16,12 +16,19 @@ class Tex2DResource;
 namespace game
 {
 
+struct PilotProfile;
+
 namespace n
 {
 
 class RaceMenu;
+class OwnedCarsFrame;
 class PilotSkillVideoHost;
 struct PilotPlanetScene;
+
+// Share the campaign portrait asset and loading rules with the podium.
+graph::Tex2DResource* GetCampaignPilotPortrait(Menu* menu, const PilotProfile& pilot,
+	bool useSelectionFallback = true);
 
 class CarFrame: public MenuFrame
 {
@@ -83,10 +90,11 @@ private:
 
 	struct CarData
 	{
-		CarData(): car(NULL), locked(false) {}
+		CarData(): car(NULL), locked(false), revealIdentity(false) {}
 
 		Garage::Car* car;
 		bool locked;
+		bool revealIdentity;
 	};
 
 	struct ColorSelectorVisual
@@ -171,7 +179,7 @@ private:
 	gui::PlaneFon* _colorEmptySlotOverlays[7];
 	gui::Grid* _carGrid;
 
-	gui::PlaneFon* AddCar(gui::Grid* grid, Garage::Car* car, bool locked);
+	gui::PlaneFon* AddCar(gui::Grid* grid, Garage::Car* car, bool locked, bool revealIdentity);
 	void UpdateCarList(gui::Grid* grid);
 	Cars::const_iterator FindCar(Garage::Car* car);
 	void AdjustCarList();
@@ -459,16 +467,22 @@ public:
 class AngarFrame: public MenuFrame, IGameUser
 {
 private:
-	enum MenuItem {miExit, cMenuItemEnd};
+	enum MenuItem {miExit, miDebutRetry, cMenuItemEnd};
 	enum Label {mlPlanetName, mlBossName, mlBossInfo, cLabelEnd};
+
+	enum {cPlanetsPerPage = 6};
 
 	struct PlanetBox
 	{
-		gui::ViewPort3d* viewport;		
+		Planet* original = NULL;
+		const PilotProfile* home = NULL;
+		gui::ViewPort3d* viewport;
+		gui::Label* caption;
+		gui::Label* status;
 		gui::Button* slot;
 		gui::Dummy* slotClip;
 		gui::PlaneFon* doorDown;
-		gui::PlaneFon* doorUp;		
+		gui::PlaneFon* doorUp;
 	};
 	typedef std::vector<PlanetBox> Planets;
 private:
@@ -488,10 +502,25 @@ private:
 	gui::Button* _planetInfoClose;
 	gui::PlaneFon* _planetBoss;	
 	gui::ViewPort3d* _planetBossCar;
-	Planets _planets;	
+	gui::PlaneFon* _homePortrait;
+	gui::ViewPort3d* _homePreviewCar;
+	const PilotProfile* _homePreviewPilot = NULL;
+	PilotPlanetScene* _homePreview = NULL;
+	Planets _planets;
 
-	PlanetBox& AddPlanet(Planet* car, int index);
+	void ShowHomePreview(const PilotProfile* pilot);
+
+	int _page = 0;
+	gui::Button* _pageButtons[2];
+	gui::Label* _pageLabel;
+	bool UsesHomeCatalog() const;
+	bool HomeOnly() const;
+	bool CanActOnPlanet(const PlanetBox& box) const;
+	PlanetBox& AddPlanet(Planet* planet, const PilotProfile* home, int index);
 	void UpdatePlanets();
+	int PageCount() const;
+	void ShowPage(int page);
+	void RegisterPlanetNavigation();
 	void SelectPlanet(int index);
 	void SetDoorPos(PlanetBox& planet, float alpha);
 
@@ -584,6 +613,7 @@ private:
 
 	gui::Button* _menuItems[cMenuItemEnd];
 	gui::Button* _startRaceAction;
+	gui::Button* _ownedCarsAction;
 	gui::Label* _labels[cLabelEnd];
 
 	gui::PlaneFon* _bottomPanel;
@@ -652,7 +682,7 @@ public:
 class RaceMenu: INetGameUser, gui::Widget::Event, IGameUser
 {
 public:
-	enum State {msMain = 0, msGarage, msWorkshop, msGamers, msAngar, msAchievments, cStateEnd};	
+	enum State {msMain = 0, msGarage, msWorkshop, msGamers, msAngar, msAchievments, msOwnedCars, cStateEnd};
 private:
 	Menu* _menu;
 	Player* _player;
@@ -666,6 +696,7 @@ private:
 	SpaceshipFrame* _spaceshipFrame;
 	RaceMainFrame* _mainFrame;
 	GarageFrame* _garageFrame;
+	OwnedCarsFrame* _ownedCarsFrame;
 	WorkshopFrame* _workshopFrame;
 	GamersFrame* _gamers;
 	AngarFrame* _angarFrame;
